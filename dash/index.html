@@ -381,6 +381,13 @@ a{color:inherit;text-decoration:none}
 .reply span{flex:1}
 .reply .ic{color:var(--blue);width:26px;height:26px}
 .reply.special{background:#11283A}
+.to .chip.add{border-style:dashed;color:var(--dim)}
+.msg-help{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-top:6px}
+.mh{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:0;border-radius:18px;padding:14px 16px;text-align:left;width:100%;color:var(--ink)}
+.mh .ic{width:26px;height:26px;color:var(--accent);flex:none;margin-top:2px}
+.mh b{display:block;font-size:17px;line-height:1.3}
+.mh small{display:block;color:var(--dim);font-size:14px;line-height:1.4;margin-top:4px;font-weight:500}
+button.mh{background:#11283A}
 
 /* Settings */
 .set-card{background:var(--card);border-radius:20px;padding:4px 16px 14px;margin-bottom:12px}
@@ -551,6 +558,8 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
       <div class="to" id="msgTo"></div>
       <h2 class="ptitle">Tap a message to send it</h2>
       <div class="replies" id="replies"></div>
+      <h2 class="ptitle">Hands-free</h2>
+      <div class="msg-help" id="msgHelp"></div>
     </section>
 
     <section class="panel" id="p-settings" aria-label="Settings">
@@ -1369,7 +1378,7 @@ const SIRI_TIPS = [
   ['“Hey Siri, open Dash”', 'Opens Dash, if your iPhone lists it as an app. If not, tap its icon.'],
   ['“Hey Siri, take me home”', 'Directions in Apple Maps, using Home from your contact card.'],
   ['“Hey Siri, call Mum”', 'Calls from your contacts, through the car.'],
-  ['“Hey Siri, text Jess I’m on my way”', 'Siri reads it back before sending.'],
+  ['“Hey Siri, text Jess I’m on my way”', 'Siri reads it back before sending, unless you turn on Automatically Send Messages (Dash Settings → Texts and calls).'],
   ['“Hey Siri, play Discover Weekly on Spotify”', 'Say “on Spotify”. If Siri asks, let it use Spotify (iPhone Settings → Spotify → Siri).'],
   ['“Hey Siri, read my messages”', 'Reads new texts out loud.']
 ];
@@ -2045,7 +2054,8 @@ function renderPhone() {
     body.innerHTML = S.calls.length
       ? `<div class="card">${S.calls.map((c, i) => `<div class="rec-row">${avatar(c.name || '#')}<span class="d-txt"><b>${esc(c.name || c.num)}</b><span>${esc(c.name ? c.num + ' · ' : '')}${esc(ago(c.t))}</span></span><a href="${esc(telHref(c.num))}" data-recall="${i}" aria-label="Call ${esc(c.name || c.num)}">${ic('phone')}</a></div>`).join('')}</div>
          <button type="button" class="btn block" style="margin-top:12px" data-act="clearCalls">Clear recents</button>`
-      : '<p class="empty">Calls you start from Dash show here.</p>';
+      : `<p class="empty">Calls you start from Dash show here. Your iPhone keeps its full call list to itself, but your car’s screen can show it.</p>
+         <button type="button" class="btn block" data-act="textsHelp">${ic('car')} See all calls and texts in the car</button>`;
   }
 }
 function renderDial() {
@@ -2068,6 +2078,7 @@ function renderMsgs() {
   if (msgTo >= S.favs.length) msgTo = S.favs.length ? 0 : -1;
   const to = S.favs.map((f, i) => `<button type="button" class="chip" data-to="${i}" aria-pressed="${msgTo === i}">${avatar(f.name)}<span>${esc(f.name)}</span></button>`);
   to.push(`<button type="button" class="chip" data-to="-1" aria-pressed="${msgTo === -1}">${ic('msg')}<span>Choose in Messages</span></button>`);
+  to.push(`<button type="button" class="chip add" data-act="addFav">${ic('plus')}<span>${S.favs.length ? 'Add someone' : 'Add your people'}</span></button>`);
   $('#msgTo').innerHTML = to.join('');
   const num = msgTo >= 0 && S.favs[msgTo] ? S.favs[msgTo].num : '';
   const list = [];
@@ -2076,6 +2087,10 @@ function renderMsgs() {
   if (fresh()) list.push(['special', 'pin', "Here's where I am: https://www.google.com/maps/search/?api=1&query=" + pos.lat.toFixed(5) + ',' + pos.lon.toFixed(5), 'Send my location']);
   S.replies.forEach((r) => list.push(['', 'send', r]));
   $('#replies').innerHTML = list.map((r) => `<a class="reply ${r[0]}" href="${esc(smsHref(num, r[2]))}">${ic(r[1])}<span>${esc(r[3] || r[2])}</span></a>`).join('');
+  const who = (S.favs[Math.max(msgTo, 0)] || { name: 'Jess' }).name.split(' ')[0];
+  $('#msgHelp').innerHTML = `<div class="mh">${ic('mic')}<span><b>“Hey Siri, text ${esc(who)} I’m on my way”</b><small>Sends a text without touching the phone. Siri uses your iPhone’s contacts.</small></span></div>
+    <div class="mh">${ic('speaker')}<span><b>“Hey Siri, read my messages”</b><small>Reads your new texts out loud through the car, and lets you reply by voice.</small></span></div>
+    <button type="button" class="mh" data-act="textsHelp">${ic('car')}<span><b>Set up texts and calls in the car</b><small>See them on the car’s screen, and let Siri send without asking “Send it?”. iPhones don’t let Dash see them itself.</small></span></button>`;
 }
 
 /* ---------- Settings ---------- */
@@ -2161,6 +2176,15 @@ function renderSettings() {
         </ol>
         <button type="button" class="btn block" data-act="recheckPick">Check again</button></details>` : ''}
     </div>
+    <div class="set-card" id="textsSet"><h3>Texts and calls</h3>
+      <p class="empty" style="margin-top:8px">iPhones don’t let any website or app read your texts or call history. Only Apple’s own apps and your car can. So you set this part up on the iPhone, once, while parked:</p>
+      <ol class="steps">
+        <li><b>See texts and calls on the car’s screen:</b> open <b>Settings</b> → <b>Bluetooth</b>, tap <b>ⓘ</b> next to your car, then turn on <b>Show Notifications</b> and <b>Sync Contacts</b>. They only appear if your car supports them. The car’s phone menu then shows your texts, contacts and recent calls, and many cars can read texts out loud.</li>
+        <li><b>Send texts without touching the phone:</b> in <b>Settings</b> → <b>Siri</b> (on some iPhones it’s <b>Apple Intelligence &amp; Siri</b>), find <b>Automatically Send Messages</b> and turn it on. It may be inside <b>Messaging with Siri</b>. Then “Hey Siri, text Jess I’m on my way” sends straight away.</li>
+        <li><b>Hear new texts:</b> say “Hey Siri, read my messages”. Siri reads them and can send your reply.</li>
+      </ol>
+      <p class="empty">Dash’s Messages page works as before: tap a quick message and Messages opens with it filled in, then tap <b>Send</b>. iPhones always ask for that one tap when a website starts a text.</p>
+    </div>
     <div class="set-card"><h3>Move Dash</h3>
       <p class="empty" style="margin-top:8px">Adding Dash to your home screen again (for example, to get the new logo)? Copy your setup here first, then paste it into the new Dash. Places, favourites, messages and Spotify playlists come with it; songs and the Spotify connection don’t.</p>
       <button type="button" class="btn block" data-act="moveOut">Copy my Dash setup</button>
@@ -2201,7 +2225,7 @@ function waysHtml() {
   return `<div class="ways">
     ${canPick ? `<button type="button" class="way" data-act="pickContacts">${ic('people')}<span><b>Pick from my contacts</b><small>Opens your phone’s contact list.</small></span></button>` : ''}
     <button type="button" class="way" data-act="pasteNum">${ic('copy')}<span><b>Paste a number</b><small>${isIOS ? 'In Contacts, press and hold the person’s number, tap <b>Copy</b>, then come back and tap this.' : 'Copy a number or a contact anywhere on your phone, then tap this.'}</small></span></button>
-    <button type="button" class="way" data-act="cardFile">${ic('people')}<span><b>Add from a contact file</b><small>${isIOS ? 'In <b>Contacts</b>, tap a person → <b>Share Contact</b> → <b>Save to Files</b>. Then tap this and pick the files — several at once is fine.' : 'A <b>.vcf</b> file shared from your Contacts app. Several at once is fine.'}</small></span></button>
+    <button type="button" class="way" data-act="cardFile">${ic('people')}<span><b>Add from a contact file</b><small>${isIOS ? 'In <b>Contacts</b>, tap a person → <b>Share Contact</b> → <b>Save to Files</b>. Then tap this and pick the files — several at once is fine. Lots of people: on newer iPhones, drag two fingers down the Contacts list to select them, press and hold, then <b>Share</b> → <b>Save to Files</b>.' : 'A <b>.vcf</b> file shared from your Contacts app. Several at once is fine.'}</small></span></button>
     <button type="button" class="way" data-act="typeFav">${ic('plus')}<span><b>Type it in</b><small>A name and a number. Quickest for one or two people.</small></span></button>
   </div>`;
 }
@@ -2434,6 +2458,7 @@ document.addEventListener('click', (e) => {
     case 'next': ctlStep(1); break;
     case 'endTrip': S.trip = null; save(); renderHome(); break;
     case 'closePlace': closePlace(); break;
+    case 'textsHelp': show('settings'); setTimeout(() => { const f = $('#textsSet'); if (f) f.scrollIntoView({ block: 'start' }); }, 50); break;
     case 'addFav': show('settings'); setTimeout(() => { const f = $('#favSet'); if (f) f.scrollIntoView({ block: 'start' }); }, 50); break;
     case 'clearCalls': S.calls = []; save(); renderPhone(); break;
     case 'clearRecents': S.recents = []; save(); renderSettings(); renderChips(); break;
@@ -2663,7 +2688,7 @@ window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
   });
   // Ask the website which version is newest (never cached), so a phone that
   // resumed an old copy, or saw a slow connection, still catches up.
-  var VERSION = 'd3e7e55b03';
+  var VERSION = 'e00799cc22';
   var offered = false;
   function hardRefresh() {
     if (busy()) {
