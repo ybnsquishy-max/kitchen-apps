@@ -324,9 +324,22 @@ a{color:inherit;text-decoration:none}
 .pls-row img,.pls-row .ph{width:46px;height:46px;border-radius:8px;flex:none;object-fit:cover;background:var(--card2);display:grid;place-items:center;color:var(--dim)}
 .pls-row .dur{flex:none;color:var(--dim);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;padding-right:4px}
 .pls-row+.pls-row{border-top:0}
-.pls-row.on{background:rgba(29,185,84,.12)}
+.pls-row-w{display:flex;align-items:center;border-radius:14px}
+.pls-row-w .pls-row{flex:1;min-width:0}
+.pls-row-w.on{background:rgba(29,185,84,.12)}
+.pls-row-w.on b{color:#1ED760}
+.pls-more{width:46px;height:56px;border:0;background:none;color:var(--dim);display:grid;place-items:center;flex:none}
+.pls-more .ic{width:22px;height:22px}
+.sheet .q-now{color:var(--dim);font-size:12px;line-height:1.3;letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin:14px 6px 6px}
+.ss-acts{display:grid;gap:8px;margin-top:16px}
+.ss-act{display:flex;align-items:center;gap:14px;min-height:58px;padding:0 16px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);font-size:17px;font-weight:650;text-align:left;width:100%}
+.ss-act .ic{color:var(--dim)}
+.ss-act.on .ic{color:#1ED760}
+.sheet.song-sheet{max-width:460px}
+@media (orientation:landscape) and (max-height:500px){.sheet.song-sheet{max-width:780px;padding:16px 18px}.song-sheet .pls-art{width:52px;height:52px}.ss-acts{grid-template-columns:1fr 1fr;margin-top:12px}.ss-act{min-height:52px;font-size:16px}}
+.npf-q{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:22px;height:44px;padding:0 18px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:8px;max-width:100%;overflow:hidden}
+.npf-q span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (orientation:landscape) and (max-height:500px){.sheet.tall.pl-sheet{max-width:900px;display:grid;grid-template-columns:minmax(250px,38%) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;column-gap:16px}.pl-sheet .pls-head{grid-column:1;grid-row:1}.pls-art{width:56px;height:56px}.pls-t b{font-size:18px}.pl-sheet .pls-acts{grid-column:1;grid-row:2;margin-top:12px}.pls-acts .btn,.pl-sheet .sp-open{min-height:46px}.pl-sheet .c-list{grid-column:2;grid-row:1/5;margin:0 -6px 0 0;min-height:0}.pl-sheet .sp-open{grid-column:1;grid-row:4;align-self:end}}
-.pls-row.on b{color:#1ED760}
 .pls-row .eqi{color:#1ED760;width:20px;height:20px;flex:none}
 .pls-msg{color:var(--dim);font-size:15px;line-height:1.45;padding:14px 6px}
 .pl-sheet .sp-open{margin-top:4px}
@@ -640,7 +653,7 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
     <div class="npf-top">
       <button type="button" class="npf-x" data-act="closeNow" aria-label="Close Now Playing"></button>
       <div class="npf-from"><small>PLAYING FROM</small><b>My songs</b></div>
-      <span class="npf-x"></span>
+      <button type="button" class="npf-x" data-act="npMore" id="npfMore" aria-label="More for this song"></button>
     </div>
     <div class="npf-main">
       <div class="npf-art" id="npfArt"></div>
@@ -709,6 +722,32 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
   </div>
 </div>
 
+<div class="overlay" id="queueSheet" hidden>
+  <div class="sheet tall pl-sheet" role="dialog" aria-label="Up next">
+    <div class="pls-head">
+      <span class="pls-art" id="qArt"></span>
+      <div class="pls-t"><b>Up next</b><span id="qSub"></span></div>
+      <button type="button" class="pls-x" data-act="qClose" aria-label="Close" id="qX"></button>
+    </div>
+    <div class="pls-acts">
+      <button type="button" class="btn" data-act="qSkip" id="qSkip">Skip song</button>
+      <button type="button" class="btn" data-act="qRefresh" id="qRefresh">Refresh</button>
+    </div>
+    <div class="c-list" id="qList"></div>
+  </div>
+</div>
+
+<div class="overlay" id="songSheet" hidden>
+  <div class="sheet song-sheet" role="dialog" aria-labelledby="ssName">
+    <div class="pls-head">
+      <span class="pls-art" id="ssArt"></span>
+      <div class="pls-t"><b id="ssName"></b><span id="ssSub"></span></div>
+      <button type="button" class="pls-x" data-act="ssClose" aria-label="Close" id="ssX"></button>
+    </div>
+    <div class="ss-acts" id="ssActs"></div>
+  </div>
+</div>
+
 <div class="camwarn" id="camWarn" hidden role="status" aria-live="polite"></div>
 
 <div id="toast" role="status" aria-live="polite"></div>
@@ -761,9 +800,16 @@ const ICONS = {
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   swap: '<path d="M7 4v13M4 14l3 3 3-3M17 20V7M14 10l3-3 3 3"/>',
   cam: '<path d="M3 7h3l2-2h5l2 2h6v12H3z"/><circle cx="13" cy="13" r="3.5"/>',
-  speaker: '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'
+  speaker: '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  more: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
+  queue: '<path d="M3 6h14M3 12h14M3 18h8"/><path d="M16 15l5 3-5 3z"/>',
+  addq: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  heartf: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  album: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+  share: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4M12 2v13"/>'
 };
-const FILLED = ['nav', 'play', 'pause', 'next', 'prev'];
+const FILLED = ['nav', 'play', 'pause', 'next', 'prev', 'more', 'heartf'];
 const ic = (n) => `<svg class="ic${FILLED.includes(n) ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
 /* ---------- Saved settings and lists (on this phone only) ---------- */
@@ -1198,7 +1244,7 @@ function playlistsHtml() {
     <button type="button" class="btn primary block" data-act="spReconnect">${ic('eq')} Show my playlists</button>`;
   const items = (spLists && spLists.items) || [];
   const shown = spAllLists ? items : items.slice(0, 12);
-  return `<div class="pl-head"><span>Your playlists${items.length ? ' · ' + items.length : ''}</span><span class="grow"></span><button type="button" data-act="spLists">${spListsBusy ? 'Loading…' : 'Refresh'}</button></div>
+  return `<div class="pl-head"><span>Your playlists${items.length ? ' · ' + items.length : ''}</span><span class="grow"></span>${spot ? '<button type="button" data-act="openQueue">Up next</button>' : ''}<button type="button" data-act="spLists">${spListsBusy ? 'Loading…' : 'Refresh'}</button></div>
     ${spListsErr ? `<p class="empty">${esc(spListsErr)}</p>` : ''}
     ${items.length ? `<div class="pl-grid">${shown.map((x) => `<a class="pl" href="${esc(spotHref(x))}"${spotTarget} data-spopen="${esc(x.kind + ':' + x.id)}" data-name="${esc(x.name)}" data-img="${esc(x.img || '')}">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : `<span class="ph">${ic('music')}</span>`}<b>${esc(x.name)}</b><small>${x.n ? x.n + (x.n === 1 ? ' song' : ' songs') : 'Playlist'}</small></a>`).join('')}</div>
       ${items.length > 12 ? `<button type="button" class="btn block pl-more" data-act="spAllLists">${spAllLists ? 'Show fewer' : 'Show all ' + items.length + ' playlists'}</button>` : ''}`
@@ -1746,7 +1792,7 @@ async function loadSongs() {
 }
 
 /* ---------- Spotify: show and control what's playing (needs the user's own Spotify Client ID) ---------- */
-const SP_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative';
+const SP_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read user-library-modify';
 const spRedirect = () => location.origin + location.pathname.replace(/index\.html$/, '');
 const spConnected = () => !!(S.sp && S.sp.refresh);
 let spot = null, spBusy = false;
@@ -1837,11 +1883,9 @@ async function spStart(body, name, shuffle) {
   try {
     let r = await spApi('PUT', '/me/player/play', body);
     if (r.status === 404) {
-      const d = await spApi('GET', '/me/player/devices');
-      const list = d.ok ? ((await d.json()).devices || []).filter((x) => x.id && !x.is_restricted) : [];
-      const pick = list.find((x) => x.is_active) || list.find((x) => /smartphone/i.test(x.type)) || list[0];
-      if (!pick) return 'nodevice';
-      r = await spApi('PUT', '/me/player/play?device_id=' + encodeURIComponent(pick.id), body);
+      const dev = await spDevice();
+      if (!dev) return 'nodevice';
+      r = await spApi('PUT', '/me/player/play?device_id=' + encodeURIComponent(dev), body);
     }
     if (r.ok) {
       if (shuffle != null) spApi('PUT', '/me/player/shuffle?state=' + shuffle).catch(() => {});
@@ -1851,6 +1895,12 @@ async function spStart(body, name, shuffle) {
     if (r.status === 403) { S.sp.noCtl = true; save(); return 'premium'; }
     return r.status === 404 ? 'nodevice' : 'error';
   } catch (e) { return 'error'; }
+}
+async function spDevice() {
+  const d = await spApi('GET', '/me/player/devices');
+  const list = d.ok ? ((await d.json()).devices || []).filter((x) => x.id && !x.is_restricted) : [];
+  const pick = list.find((x) => x.is_active) || list.find((x) => /smartphone/i.test(x.type)) || list[0];
+  return pick ? pick.id : '';
 }
 async function spPlay(uri, href, name) {
   const kind = uri.split(':')[1];
@@ -1866,7 +1916,8 @@ function spTrackRow(t) {
   return {
     uri: t.uri, name: t.name || 'Song', dur: t.duration_ms || 0,
     artist: t.type === 'episode' ? (t.show && t.show.name) || 'Podcast' : (t.artists || []).map((a) => a.name).join(', '),
-    img: ((imgs.find((i) => (i.width || 64) >= 64) || imgs[0]) || {}).url || ''
+    img: ((imgs.find((i) => (i.width || 64) >= 64) || imgs[0]) || {}).url || '',
+    album: t.album && t.album.id ? { id: t.album.id, name: t.album.name || 'Album', img: ((t.album.images || [])[0] || {}).url || '' } : null
   };
 }
 async function spTracks(kind, id) {
@@ -1897,6 +1948,7 @@ async function openSpMenu(kind, id, name, img, href) {
   renderPls();
   try {
     const got = await spTracks(kind, id);
+    if (kind === 'album') got.tracks.forEach((t) => { t.img = t.img || img || ''; t.album = { id, name, img: img || '' }; });   // album songs come without a cover
     if (pls && pls.id === id) { pls.tracks = got.tracks; pls.total = got.total; }
   } catch (e) {
     if (pls && pls.id === id) pls.err = e.status === 404 || e.status === 403
@@ -1907,6 +1959,8 @@ async function openSpMenu(kind, id, name, img, href) {
 }
 function closePls() { $('#plSheet').hidden = true; pls = null; }
 $('#plSheet').addEventListener('click', (e) => { if (e.target.id === 'plSheet') closePls(); });   // tap outside to close
+$('#songSheet').addEventListener('click', (e) => { if (e.target.id === 'songSheet') closeSong(); });
+$('#queueSheet').addEventListener('click', (e) => { if (e.target.id === 'queueSheet') closeQueue(); });
 function renderPls() {
   if (!pls) return;
   const art = $('#plsArt');
@@ -1925,8 +1979,123 @@ function renderPls() {
   $('#plsList').innerHTML = pls.err ? `<p class="pls-msg">${esc(pls.err)}</p>`
     : !pls.tracks ? '<p class="pls-msg">Loading songs…</p>'
     : !pls.tracks.length ? '<p class="pls-msg">No songs in here yet.</p>'
-    : pls.tracks.map((t, i) => `<button type="button" class="c-row pls-row${t.uri === nowUri ? ' on' : ''}" data-plsi="${i}">${t.img ? `<img src="${esc(t.img)}" alt="" loading="lazy">` : `<span class="ph">${ic('music')}</span>`}<span class="c-txt"><b>${esc(t.name)}</b><span>${esc(t.artist)}</span></span>${t.uri === nowUri ? `<span class="eqi">${ic('eq')}</span>` : `<span class="dur">${t.dur ? mmss(t.dur / 1000) : ''}</span>`}</button>`).join('')
+    : pls.tracks.map((t, i) => songRow(t, i, 'plsi', 'plsmore', t.uri === nowUri)).join('')
       + (pls.total > pls.tracks.length ? `<p class="pls-msg">Showing the first ${pls.tracks.length} of ${pls.total}. Open in Spotify for the rest.</p>` : '');
+}
+function songRow(t, i, playKey, moreKey, on) {
+  return `<div class="pls-row-w${on ? ' on' : ''}"><button type="button" class="c-row pls-row" data-${playKey}="${i}">${t.img ? `<img src="${esc(t.img)}" alt="" loading="lazy">` : `<span class="ph">${ic('music')}</span>`}<span class="c-txt"><b>${esc(t.name)}</b><span>${esc(t.artist)}</span></span>${on ? `<span class="eqi">${ic('eq')}</span>` : `<span class="dur">${t.dur ? mmss(t.dur / 1000) : ''}</span>`}</button><button type="button" class="pls-more" data-${moreKey}="${i}" aria-label="More for ${esc(t.name)}">${ic('more')}</button></div>`;
+}
+
+/* A song's options, like Spotify's ••• menu: play, add to queue, Liked Songs, album, share. */
+let ss = null;
+const spHas = (sc) => spConnected() && (S.sp.scope || '').split(' ').includes(sc);
+async function openSong(t, from) {
+  ss = Object.assign({}, t, { from, liked: null, ctx: from === 'pls' && pls ? pls.uri : '' });
+  $('#songSheet').hidden = false;
+  renderSong();
+  const id = t.uri.split(':')[2];
+  if (t.uri.startsWith('spotify:track:') && spHas('user-library-read')) {
+    try { const v = await spLikedCheck(id); if (ss && ss.uri === t.uri) { ss.liked = v; renderSong(); } } catch (e) {}
+  }
+}
+function closeSong() { $('#songSheet').hidden = true; ss = null; }
+function renderSong() {
+  if (!ss) return;
+  const art = $('#ssArt');
+  art.style.backgroundImage = ss.img ? 'url("' + ss.img.replace(/"/g, '%22') + '")' : '';
+  art.innerHTML = ss.img ? '' : ic('music');
+  $('#ssName').textContent = ss.name;
+  $('#ssSub').textContent = ss.artist || '';
+  $('#ssX').innerHTML = ic('x');
+  const isTrack = ss.uri.startsWith('spotify:track:'), id = ss.uri.split(':')[2];
+  const btn = (act, icon, label, cls) => `<button type="button" class="ss-act${cls ? ' ' + cls : ''}" data-ssact="${act}">${ic(icon)}<span>${label}</span></button>`;
+  $('#ssActs').innerHTML = [
+    ss.ctx ? btn('play', 'play', 'Play now') : '',
+    btn('queue', 'addq', 'Add to queue'),
+    isTrack ? (ss.liked ? btn('like', 'heartf', 'Remove from Liked Songs', 'on') : btn('like', 'heart', 'Save to Liked Songs')) : '',
+    ss.album && !(pls && pls.kind === 'album' && pls.id === ss.album.id) ? btn('album', 'album', 'Go to album: ' + esc(ss.album.name)) : '',
+    navigator.share ? btn('share', 'share', 'Share') : '',
+    `<a class="ss-act" href="${esc(spotHref({ kind: isTrack ? 'track' : 'episode', id }))}"${spotTarget}>${ic('eq')}<span>Open in Spotify</span></a>`
+  ].join('');
+}
+async function spLikedCheck(id) {
+  let r = await spApi('GET', '/me/tracks/contains?ids=' + id);
+  if (r.status === 404 || r.status === 410) r = await spApi('GET', '/me/library/contains?uris=' + encodeURIComponent('spotify:track:' + id));
+  if (!r.ok) return null;
+  const j = await r.json();
+  return Array.isArray(j) ? !!j[0] : null;
+}
+async function spLikedSet(id, on) {
+  let r = await spApi(on ? 'PUT' : 'DELETE', '/me/tracks?ids=' + id);
+  if (r.status === 404 || r.status === 410) r = await spApi(on ? 'PUT' : 'DELETE', '/me/library?uris=' + encodeURIComponent('spotify:track:' + id));
+  return r.ok;
+}
+async function spQueue(uri, name) {
+  try {
+    const path = '/me/player/queue?uri=' + encodeURIComponent(uri);
+    let r = await spApi('POST', path);
+    if (r.status === 404) { const dev = await spDevice(); if (dev) r = await spApi('POST', path + '&device_id=' + encodeURIComponent(dev)); }
+    if (r.ok) { toast('Added to queue: ' + name); if (!$('#queueSheet').hidden) setTimeout(loadQueue, 600); return; }
+    if (r.status === 403) { S.sp.noCtl = true; save(); toast('Spotify only lets Premium accounts add to the queue from other apps.', 5000); return; }
+    if (r.status === 404) { toast('Start something playing in Spotify first, then add songs to the queue.', 5000); return; }
+  } catch (e) {}
+  toast('Couldn’t reach Spotify.');
+}
+async function songAct(act) {
+  const t = ss;
+  if (!t) return;
+  const id = t.uri.split(':')[2];
+  if (act === 'play') { closeSong(); plsStart({ context_uri: t.ctx, offset: { uri: t.uri } }, t.name, null); }
+  else if (act === 'queue') { closeSong(); spQueue(t.uri, t.name); }
+  else if (act === 'like') {
+    if (!spHas('user-library-modify')) {
+      if (confirm('To save songs to your Liked Songs, Spotify needs one more permission. Go to Spotify and agree now? You come straight back.')) spConnect(S.sp.clientId);
+      return;
+    }
+    const on = !t.liked;
+    try {
+      if (await spLikedSet(id, on)) { t.liked = on; renderSong(); toast(on ? 'Saved to Liked Songs' : 'Removed from Liked Songs'); }
+      else toast('Spotify didn’t save that. Try again.');
+    } catch (e) { toast('Couldn’t reach Spotify.'); }
+  } else if (act === 'album' && t.album) {
+    closeSong(); closeNow(); $('#queueSheet').hidden = true;
+    openSpMenu('album', t.album.id, t.album.name, t.album.img, spotHref({ kind: 'album', id: t.album.id }));
+  } else if (act === 'share') {
+    try { await navigator.share({ title: t.name + (t.artist ? ' · ' + t.artist : ''), url: 'https://open.spotify.com/' + (t.uri.split(':')[1]) + '/' + id }); } catch (e) {}
+  }
+}
+
+/* Up next: Spotify's queue. Spotify doesn't let apps jump to a song in it, so a tap shows its options. */
+let q = null;
+function openQueue() { q = { now: null, list: null, err: '' }; $('#queueSheet').hidden = false; renderQueue(); loadQueue(); }
+function closeQueue() { $('#queueSheet').hidden = true; q = null; }
+async function loadQueue() {
+  if (!q) return;
+  try {
+    const r = await spApi('GET', '/me/player/queue');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (!q) return;
+    q.now = j.currently_playing ? spTrackRow(j.currently_playing) : null;
+    q.list = (j.queue || []).filter((x) => x && x.uri).map(spTrackRow);
+    q.err = '';
+  } catch (e) { if (q) q.err = 'Couldn’t load the queue. Check the internet and tap Refresh.'; }
+  renderQueue();
+}
+function renderQueue() {
+  if (!q) return;
+  const art = $('#qArt'), now = q.now;
+  art.style.backgroundImage = now && now.img ? 'url("' + now.img.replace(/"/g, '%22') + '")' : '';
+  art.innerHTML = now && now.img ? '' : ic('queue');
+  $('#qSub').textContent = now ? 'Now: ' + now.name : 'Spotify';
+  $('#qX').innerHTML = ic('x');
+  $('#qSkip').innerHTML = ic('next') + ' Skip';
+  $('#qRefresh').innerHTML = 'Refresh';
+  $('#qList').innerHTML = q.err ? `<p class="pls-msg">${esc(q.err)}</p>`
+    : !q.list ? '<p class="pls-msg">Loading…</p>'
+    : (now ? '<p class="q-now">Now playing</p>' + songRow(now, -1, 'qi', 'qmore', true) : '<p class="pls-msg">Nothing is playing in Spotify right now.</p>')
+      + (q.list.length ? '<p class="q-now">Next up</p>' + q.list.map((t, i) => songRow(t, i, 'qi', 'qmore', false)).join('')
+        : now ? '<p class="pls-msg">Nothing queued. Tap ••• on any song and choose Add to queue.</p>' : '');
 }
 async function plsStart(body, name, shuffle) {
   const res = await spStart(body, name, shuffle);
@@ -1948,6 +2117,7 @@ async function spPoll() {
         artist: it.type === 'episode' ? (it.show && it.show.name) || '' : (it.artists || []).map((a) => a.name).join(', '),
         art: (((it.album && it.album.images) || it.images || [])[0] || {}).url || '',
         playing: !!j.is_playing, progress: j.progress_ms || 0, dur: it.duration_ms || 0, at: Date.now(),
+        album: it.album && it.album.id ? { id: it.album.id, name: it.album.name || 'Album', img: ((it.album.images || [])[0] || {}).url || '' } : null,
         shuffle: !!j.shuffle_state, repeat: j.repeat_state || 'off', device: (j.device && j.device.name) || ''
       };
     }
@@ -2066,11 +2236,14 @@ function renderFull() {
   box.querySelector('[data-act="prev"]').innerHTML = ic('prev');
   box.querySelector('[data-act="next"]').innerHTML = ic('next');
   box.querySelector('[data-act="closeNow"]').innerHTML = ic('down');
+  const more = $('#npfMore'), spMenu = v.src === 'spotify' && spConnected();
+  more.innerHTML = ic('more'); more.style.visibility = spMenu ? 'visible' : 'hidden';
   let up = '';
   if (v.src === 'local') {
     const i = order.indexOf(v.song.id), nx = i >= 0 && order.length > 1 ? songs.find((x) => x.id === order[(i + 1) % order.length]) : null;
     if (nx && (i < order.length - 1 || S.repeat === 'all')) up = 'Next: <b>' + esc(nx.title) + '</b>' + (nx.artist ? ' · ' + esc(nx.artist) : '');
   }
+  if (v.src === 'spotify' && spConnected()) up = `<button type="button" class="npf-q" data-act="openQueue">${ic('queue')}<span>Up next</span></button>`;
   $('#npfUp').innerHTML = up;
   tintFor(v, (c) => { const now = nowView(); if (now && now.key === v.key) box.style.setProperty('--npc', c); });
   renderTime();
@@ -2679,6 +2852,9 @@ document.addEventListener('click', (e) => {
   if (t.closest('#voiceSheet') && (t.tagName === 'A' || d.act || d.pick)) setTimeout(closeVoice, 300);
   if (t.closest('#contactIntro') && d.act && d.act !== 'introLater') doneAsking();
   if (d.spopen) { if (spConnected()) { e.preventDefault(); const [k, id] = d.spopen.split(':'); openSpMenu(k, id, d.name || 'Playlist', d.img || '', t.href); } return; }
+  if (d.plsmore != null) { const tr = pls && pls.tracks && pls.tracks[+d.plsmore]; if (tr) openSong(tr, 'pls'); return; }
+  if (d.qi != null || d.qmore != null) { const k = +(d.qi != null ? d.qi : d.qmore), tr = q && (k < 0 ? q.now : q.list && q.list[k]); if (tr) openSong(tr, 'queue'); return; }
+  if (d.ssact) { songAct(d.ssact); return; }
   if (d.plsi != null) { const tr = pls && pls.tracks && pls.tracks[+d.plsi]; if (tr) plsStart({ context_uri: pls.uri, offset: { uri: tr.uri } }, tr.name, null); return; }
   if (d.spplay) { if (spCanPlayHere()) { e.preventDefault(); spPlay(d.spplay, t.href, d.name || 'it'); } return; }
   if (d.dialed) { logCall('', d.dialed); return; }
@@ -2725,6 +2901,12 @@ document.addEventListener('click', (e) => {
     case 'spReconnect': spConnect(S.sp && S.sp.clientId); break;
     case 'spLists': spLoadLists(true); break;
     case 'plsClose': closePls(); break;
+    case 'ssClose': closeSong(); break;
+    case 'qClose': closeQueue(); break;
+    case 'qRefresh': loadQueue(); break;
+    case 'qSkip': spCmd('next'); setTimeout(loadQueue, 900); break;
+    case 'openQueue': openQueue(); break;
+    case 'npMore': if (spot) openSong({ uri: spot.uri, name: spot.title, artist: spot.artist, img: spot.art, album: spot.album }, 'now'); break;
     case 'plsPlay': if (pls) plsStart({ context_uri: pls.uri }, pls.name, false); break;
     case 'plsShuffle': if (pls) { const n = (pls.tracks && pls.tracks.length) || 0; plsStart(n ? { context_uri: pls.uri, offset: { position: Math.floor(Math.random() * n) } } : { context_uri: pls.uri }, pls.name, true); } break;
     case 'spAllLists': spAllLists = !spAllLists; renderSpotify(); break;
@@ -2959,7 +3141,7 @@ window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
   });
   // Ask the website which version is newest (never cached), so a phone that
   // resumed an old copy, or saw a slow connection, still catches up.
-  var VERSION = 'c589343b55';
+  var VERSION = '8d39a2b7c0';
   var offered = false;
   function hardRefresh() {
     if (busy()) {
