@@ -301,6 +301,16 @@ a{color:inherit;text-decoration:none}
 .sp-tile>span{min-width:0}
 .sp-tile b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:24px}
 .sp-tile small{color:var(--dim);font-size:12px;font-weight:600}
+.pl-head{display:flex;align-items:center;gap:8px;margin:16px 2px 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.pl-head .grow{flex:1}
+.pl-head button{border:0;background:rgba(61,220,151,.14);color:var(--accent);border-radius:12px;height:36px;padding:0 12px;font-weight:700;font-size:13px;text-transform:none;letter-spacing:0}
+.pl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+.pl{display:flex;flex-direction:column;gap:6px;min-width:0;color:var(--ink)}
+.pl img,.pl .ph{width:100%;aspect-ratio:1;border-radius:14px;object-fit:cover;background:var(--card2);display:grid;place-items:center;color:#1DB954}
+.pl .ph .ic{width:40%;height:40%}
+.pl b{font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl small{font-size:12px;color:var(--dim);font-weight:600;margin-top:-4px}
+.pl-more{margin-top:12px}
 .sp-item .del{position:absolute;top:2px;right:2px;width:34px;height:34px;border:0;background:none;color:#5F6E7A;display:grid;place-items:center}
 .sp-open{margin-top:10px;background:#1A9E4B;color:#fff}
 .apps{grid-area:apps;display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -376,6 +386,7 @@ a{color:inherit;text-decoration:none}
 .to .chip{background:var(--card)}
 .to .chip[aria-pressed="true"]{background:var(--accent);color:#04261A;border-color:var(--accent)}
 .to .chip .av{width:34px;height:34px;font-size:14px}
+.av.grp{background:#3B4A57}.av.grp .ic{width:56%;height:56%}
 .replies{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
 .reply{display:flex;align-items:center;gap:14px;min-height:70px;padding:12px 16px;border-radius:18px;background:var(--card);font-size:18px;font-weight:650;line-height:1.25}
 .reply span{flex:1}
@@ -728,7 +739,7 @@ const DEFAULTS = () => ({
   nav: isIOS ? 'apple' : 'google',
   awake: true, lock: true,
   home: null, work: null, recents: [], trip: null,
-  favs: [], calls: [],
+  favs: [], calls: [], groups: [],
   replies: ['On my way', 'Running about 10 minutes late', "I'm here", "Driving, I'll call you soon", "Can't talk right now, I'm driving"],
   started: false, lastSong: null, shuffle: false, repeat: 'off', wx: null, spotify: [], askedContacts: false,
   holdTalk: true, handsFree: false,
@@ -822,6 +833,23 @@ const telHref = (n) => 'tel:' + telNum(n).replace(/#/g, '%23');
 function smsHref(n, body) {
   const num = String(n || '').replace(/[^\d+]/g, '');
   return 'sms:' + num + (isIOS ? '&' : '?') + 'body=' + encodeURIComponent(body);
+}
+// A text to several people at once. iPhones use their own (unofficial) form for this.
+function smsGroupHref(g, body) {
+  const nums = g.people.map((x) => String(x.num || '').replace(/[^\d+]/g, '')).filter(Boolean);
+  return isIOS ? 'sms://open?addresses=' + nums.join(',') + '&body=' + encodeURIComponent(body)
+    : 'sms:' + nums.join(',') + '?body=' + encodeURIComponent(body);
+}
+const groupAv = () => `<span class="av grp">${ic('people')}</span>`;
+function findGroup(s) {
+  s = s.toLowerCase().replace(/^(the|my)\s+/, '').trim();
+  for (let i = 0; i < S.groups.length; i++) {
+    const g = S.groups[i], n = g.name.toLowerCase();
+    for (const v of [n, n.replace(/\s+(chat|group|group chat)$/, '')]) {
+      for (const w of [v + ' group chat', v + ' group', v + ' chat', v]) if (s === w || s.startsWith(w + ' ')) return { i, g, rest: s.slice(w.length) };
+    }
+  }
+  return null;
 }
 const MUSIC_APPS = isIOS ? [
   { name: 'Spotify', href: 'spotify://', color: '#1A9E4B', icon: 'eq' },
@@ -1111,24 +1139,43 @@ function renderHomeFavs() {
   $('#homeFavs').innerHTML = favs.map((f, i) => `<a class="fav-mini" href="${esc(telHref(f.num))}" data-call="${i}">${avatar(f.name)}<span>${esc(f.name.split(' ')[0])}</span></a>`).join('') +
     (favs.length < 4 ? `<button type="button" class="fav-mini" data-act="addFav"><span class="av add">${ic('plus')}</span><span>Add</span></button>` : '');
 }
+const spotPicks = () => S.spotify.concat((spLists && spLists.items) || []);
 function spotMini(n) {
-  return [appLink(MUSIC_APPS[0], '')].concat(S.spotify.slice(0, n).map((x) => `<a href="${esc(spotHref(x))}"${spotTarget} style="background:#163024">${ic('eq')}<span>${esc(x.name)}</span></a>`)).join('');
+  return [appLink(MUSIC_APPS[0], '')].concat(spotPicks().slice(0, n).map((x) => `<a href="${esc(spotHref(x))}"${spotTarget} data-spplay="${esc('spotify:' + x.kind + ':' + x.id)}" data-name="${esc(x.name)}" style="background:#163024">${ic('eq')}<span>${esc(x.name)}</span></a>`)).join('');
 }
 function renderHomePlay() {
   const box = $('#homePlay'), v = nowView();
   if (!v) {
-    box.innerHTML = `<h2>Music</h2><div class="app-mini">${S.spotify.length ? spotMini(3) : MUSIC_APPS.slice(0, 2).map((a) => appLink(a, '')).join('')}</div>`;
+    box.innerHTML = `<h2>Music</h2><div class="app-mini">${spotPicks().length ? spotMini(3) : MUSIC_APPS.slice(0, 2).map((a) => appLink(a, '')).join('')}</div>`;
     return;
   }
   box.innerHTML = `<div class="np-mini"><button type="button" class="np-open" data-act="openNow" aria-label="Open Now Playing">${viewBox(v, 'art')}<span class="pm"><b>${esc(v.title)}</b><span>${v.src === 'spotify' ? `<span class="sp-badge">${ic('eq')}</span> ` : ''}${esc(v.artist || 'My songs')}</span></span></button>
     <div class="ctl"><button type="button" data-act="prev" aria-label="Previous">${ic('prev')}</button><button type="button" class="pp" data-act="play" aria-label="${v.playing ? 'Pause' : 'Play'}">${ic(v.playing ? 'pause' : 'play')}</button><button type="button" data-act="next" aria-label="Next">${ic('next')}</button></div></div>` +
-    (S.spotify.length ? `<div class="app-mini">${spotMini(1)}</div>` : '') + '<div class="mini-bar"><i id="miniProg"></i></div>';
+    (spotPicks().length ? `<div class="app-mini">${spotMini(1)}</div>` : '') + '<div class="mini-bar"><i id="miniProg"></i></div>';
   renderTime();
 }
+function playlistsHtml() {
+  if (!spConnected()) return `<div class="pl-head">Your playlists</div>
+    <p class="empty">Connect Spotify once and all your playlists show here with their covers. Tap one to play it, like CarPlay.</p>
+    <button type="button" class="btn block" data-act="spSetup">${ic('eq')} Connect Spotify</button>`;
+  if (!spCanLists()) return `<div class="pl-head">Your playlists</div>
+    <p class="empty">Dash needs one more permission from Spotify to show your playlists. Tap below and agree; it takes a few seconds.</p>
+    <button type="button" class="btn primary block" data-act="spReconnect">${ic('eq')} Show my playlists</button>`;
+  const items = (spLists && spLists.items) || [];
+  const shown = spAllLists ? items : items.slice(0, 12);
+  return `<div class="pl-head"><span>Your playlists${items.length ? ' · ' + items.length : ''}</span><span class="grow"></span><button type="button" data-act="spLists">${spListsBusy ? 'Loading…' : 'Refresh'}</button></div>
+    ${spListsErr ? `<p class="empty">${esc(spListsErr)}</p>` : ''}
+    ${items.length ? `<div class="pl-grid">${shown.map((x) => `<a class="pl" href="${esc(spotHref(x))}"${spotTarget} data-spplay="${esc(spUri(x))}" data-name="${esc(x.name)}">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy">` : `<span class="ph">${ic('music')}</span>`}<b>${esc(x.name)}</b><small>${x.n ? x.n + (x.n === 1 ? ' song' : ' songs') : 'Playlist'}</small></a>`).join('')}</div>
+      ${items.length > 12 ? `<button type="button" class="btn block pl-more" data-act="spAllLists">${spAllLists ? 'Show fewer' : 'Show all ' + items.length + ' playlists'}</button>` : ''}`
+      : spListsBusy ? '<p class="empty">Loading your playlists…</p>' : spListsErr ? '' : '<p class="empty">No playlists yet. Make or follow some in Spotify, then tap Refresh.</p>'}
+    <p class="empty" style="margin-top:10px">${spot ? 'Spotify is playing, so a tap plays the playlist straight away (Spotify Premium).' : 'A tap opens the playlist in Spotify. Start any song in Spotify first and taps here play straight away (Spotify Premium).'}</p>`;
+}
 function renderSpotify() {
+  spLoadLists(false);
   $('#spotCard').innerHTML = `<h2><span>Spotify</span><span class="grow"></span><button type="button" data-act="addSpot">${ic('plus')} Add</button></h2>
-    ${S.spotify.length ? `<div class="sp-grid">${S.spotify.map((x, i) => `<div class="sp-item"><a class="sp-tile" href="${esc(spotHref(x))}"${spotTarget}>${x.img ? `<img src="${esc(x.img)}" alt="">` : `<span class="sp-ph">${ic('eq')}</span>`}<span><b>${esc(x.name)}</b><small>${SPOT_KIND[x.kind] || ''}</small></span></a><button type="button" class="del" data-spdel="${i}" aria-label="Remove ${esc(x.name)}">${ic('x')}</button></div>`).join('')}</div>`
-      : `<p class="empty">Save your favourite playlists, albums and podcasts for one-tap playing. In Spotify tap <b>•••</b> → <b>Share</b> → <b>Copy link</b>, then tap Add here.</p>`}
+    ${S.spotify.length ? `<div class="sp-grid">${S.spotify.map((x, i) => `<div class="sp-item"><a class="sp-tile" href="${esc(spotHref(x))}"${spotTarget} data-spplay="${esc(spUri(x))}" data-name="${esc(x.name)}">${x.img ? `<img src="${esc(x.img)}" alt="">` : `<span class="sp-ph">${ic('eq')}</span>`}<span><b>${esc(x.name)}</b><small>${SPOT_KIND[x.kind] || ''}</small></span></a><button type="button" class="del" data-spdel="${i}" aria-label="Remove ${esc(x.name)}">${ic('x')}</button></div>`).join('')}</div>`
+      : spCanLists() ? '' : `<p class="empty">Save your favourite albums, podcasts and playlists here for one-tap playing. In Spotify tap <b>•••</b> → <b>Share</b> → <b>Copy link</b>, then tap Add here.</p>`}
+    ${playlistsHtml()}
     <a class="btn block sp-open" href="${MUSIC_APPS[0].href}"${MUSIC_APPS[0].web ? ' target="_blank" rel="noopener"' : ''}>${ic('eq')} Open Spotify</a>`;
 }
 async function addSpotify() {
@@ -1511,6 +1558,11 @@ function runCommand(raw) {
     if (!acts) setTimeout(() => { if (!$('#vsActs').innerHTML) closeVoice(); }, 4000);
   };
   const spotBtn = (href, label) => `<a class="go" style="background:#1DB954;color:#04210F" href="${esc(href)}"${spotTarget}>${ic('eq')} ${label}</a>`;
+  const findSpot = (q) => {
+    const all = S.spotify.concat((spLists && spLists.items) || []);
+    q = q.replace(/\s+playlist$/, '').trim();
+    return all.find((x) => x.name.toLowerCase() === q) || all.find((x) => { const n = x.name.toLowerCase(); return n.includes(q) || q.includes(n); });
+  };
   let m;
   if (/^(speed )?camera( here| spotted| ahead)?$/.test(t) || /^mark (a )?(speed )?camera/.test(t)) { markCam(); return done('Camera marked.'); }
   if (/^(pause|stop)\b/.test(t)) { if (cur) { audio.pause(); return done('Paused.'); } return done('Nothing is playing in Dash. For Spotify, use the pause button on the steering wheel.'); }
@@ -1532,6 +1584,12 @@ function runCommand(raw) {
     return done(`${capFirst(who)} isn't in your Dash favourites. Say “Hey Siri, call ${who}” to use your contacts.`, `<button type="button" class="btn block" data-act="addFav">${ic('plus')} Add favourites</button>`);
   }
   if ((m = t.match(/^(?:text|message|tell|sms|send (?:a )?(?:text|message) to)\s+(.+)$/))) {
+    const gh = findGroup(m[1]);
+    if (gh) {
+      let body = gh.rest.replace(/^\s*(that|saying|say)\s+/, '').trim();
+      body = body ? capFirst(body) : S.replies[0];
+      return done(`Tap to send “${body}” to ${gh.g.name}.`, `<a class="go" href="${esc(smsGroupHref(gh.g, body))}">${ic('send')} SEND</a>`);
+    }
     const hit = findFav(m[1].replace(/^my\s+/, ''));
     if (hit) {
       let body = hit.rest.replace(/^\s*(that|saying|say)\s+/, '').trim();
@@ -1543,7 +1601,7 @@ function runCommand(raw) {
   if (/^(?:play|open|start|launch)\s+spotify$/.test(t) || t === 'spotify') return done('Tap to open Spotify.', spotBtn(MUSIC_APPS[0].href, 'OPEN SPOTIFY'));
   if ((m = t.match(/^(?:play|put on|open|start)\s+(.+?)\s+(?:on|in|from|with|using)\s+spotify$/)) || (m = t.match(/^spotify\s+(?:play\s+)?(.+)$/))) {
     const q = m[1].replace(/^(my|some)\s+/, '').trim();
-    const hit = S.spotify.find((x) => { const n = x.name.toLowerCase(); return n.includes(q) || q.includes(n); });
+    const hit = findSpot(q);
     if (hit) return done(`Tap to play ${hit.name} on Spotify.`, spotBtn(spotHref(hit), 'PLAY ' + esc(hit.name.toUpperCase())));
     return done(`Tap to find ${q} on Spotify.`, spotBtn(spotSearchHref(q), 'FIND ON SPOTIFY'));
   }
@@ -1560,7 +1618,7 @@ function runCommand(raw) {
     const q = m[1].trim();
     const song = songs.find((x) => (x.title + ' ' + (x.artist || '')).toLowerCase().includes(q));
     if (song) { playSong(song.id); return done('Playing ' + song.title + '.'); }
-    const hit = S.spotify.find((x) => { const n = x.name.toLowerCase(); return n.includes(q) || q.includes(n); });
+    const hit = findSpot(q);
     if (hit) return done(`Tap to play ${hit.name} on Spotify.`, spotBtn(spotHref(hit), 'PLAY ' + esc(hit.name.toUpperCase())));
     return done(`Tap to find ${q} on Spotify.`, spotBtn(spotSearchHref(q), 'FIND ON SPOTIFY'));
   }
@@ -1653,7 +1711,7 @@ async function loadSongs() {
 }
 
 /* ---------- Spotify: show and control what's playing (needs the user's own Spotify Client ID) ---------- */
-const SP_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state';
+const SP_SCOPES = 'user-read-currently-playing user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative';
 const spRedirect = () => location.origin + location.pathname.replace(/index\.html$/, '');
 const spConnected = () => !!(S.sp && S.sp.refresh);
 let spot = null, spBusy = false;
@@ -1664,7 +1722,7 @@ async function spConnect(clientId) {
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   const state = b64url(crypto.getRandomValues(new Uint8Array(12)));
-  S.sp = { clientId }; save();
+  S.sp = Object.assign(S.sp && S.sp.clientId === clientId ? S.sp : {}, { clientId }); save();
   try { localStorage.setItem('dash_sp_pkce', JSON.stringify({ verifier, state })); } catch (e) {}
   location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({ response_type: 'code', client_id: clientId, scope: SP_SCOPES, redirect_uri: spRedirect(), code_challenge_method: 'S256', code_challenge: challenge, state });
 }
@@ -1674,6 +1732,7 @@ async function spToken(params) {
   if (!r.ok || !j.access_token) { const e = new Error(j.error_description || j.error || 'HTTP ' + r.status); e.code = j.error; throw e; }
   S.sp.token = j.access_token; S.sp.exp = Date.now() + (j.expires_in || 3600) * 1000;
   if (j.refresh_token) S.sp.refresh = j.refresh_token;
+  if (j.scope) S.sp.scope = j.scope;
   save();
 }
 // Coming back from Spotify's "Agree" page with ?code=…
@@ -1689,18 +1748,63 @@ async function spFinish() {
   }
   try {
     await spToken({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: spRedirect(), code_verifier: pk.verifier });
-    toast('Spotify connected 🎉 Play something in Spotify and it shows here.', 5000);
-    show('music'); spPoll();
+    toast('Spotify connected 🎉 Your playlists are on the Music page.', 5000);
+    show('music'); spPoll(); spLoadLists(true);
   } catch (e) {
     voiceSheet('Spotify didn’t connect', 'Check the Redirect URI in your Spotify app matches exactly, then try again. (' + e.message + ')', '');
   }
 }
-function spDisconnect() { S.sp = null; spot = null; save(); renderMusicAll(); }
-async function spApi(method, path, retried) {
+function spDisconnect() { S.sp = null; spot = null; spLists = null; try { localStorage.removeItem('dash_sp_lists'); } catch (e) {} save(); renderMusicAll(); renderSpotify(); }
+async function spApi(method, path, body, retried) {
   if (!S.sp.token || Date.now() > (S.sp.exp || 0) - 60000) await spToken({ grant_type: 'refresh_token', refresh_token: S.sp.refresh });
-  const r = await fetch('https://api.spotify.com/v1' + path, { method, headers: { Authorization: 'Bearer ' + S.sp.token } });
-  if (r.status === 401 && !retried) { S.sp.token = null; return spApi(method, path, true); }
+  const opt = { method, headers: { Authorization: 'Bearer ' + S.sp.token } };
+  if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch(path.startsWith('https://') ? path : 'https://api.spotify.com/v1' + path, opt);
+  if (r.status === 401 && !retried) { S.sp.token = null; return spApi(method, path, body, true); }
   return r;
+}
+/* Your Spotify playlists, like CarPlay's list. Needs the playlist permission, which
+   Dash only started asking for later, so older connections are asked to reconnect. */
+const spCanLists = () => spConnected() && /playlist-read-private/.test(S.sp.scope || '');
+var spLists = null;   // var: the Home card can ask for it before this line has run
+let spListsBusy = false, spListsErr = '', spAllLists = false, spListsTried = 0;
+try { spLists = JSON.parse(localStorage.getItem('dash_sp_lists') || 'null'); } catch (e) {}
+async function spLoadLists(force) {
+  if (!spCanLists() || spListsBusy) return;
+  if (!force && ((spLists && Date.now() - spLists.t < 30 * 60e3) || Date.now() - spListsTried < 5 * 60e3)) return;
+  spListsTried = Date.now(); spListsBusy = true; spListsErr = ''; renderSpotify();
+  try {
+    const items = [];
+    let next = '/me/playlists?limit=50';
+    for (let page = 0; next && page < 6; page++) {
+      const r = await spApi('GET', next);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      (j.items || []).filter(Boolean).forEach((x) => items.push({
+        kind: 'playlist', id: x.id, name: x.name || 'Playlist',
+        img: (((x.images || []).slice().sort((a, b) => (a.width || 640) - (b.width || 640)).find((i) => (i.width || 640) >= 200)) || (x.images || [])[0] || {}).url || '',
+        n: ((x.tracks || x.items || {}).total) || 0
+      }));
+      next = j.next || null;
+    }
+    spLists = { t: Date.now(), items };
+    try { localStorage.setItem('dash_sp_lists', JSON.stringify(spLists)); } catch (e) {}
+  } catch (e) { spListsErr = 'Couldn’t load your playlists. Check the internet and tap Refresh.'; }
+  finally { spListsBusy = false; renderSpotify(); if (panel === 'home') renderHomePlay(); }
+}
+const spUri = (x) => 'spotify:' + x.kind + ':' + x.id;
+// With Spotify already playing somewhere, play the pick right there; otherwise open it in the Spotify app.
+const spCanPlayHere = () => spConnected() && !!spot && !S.sp.noCtl;
+async function spPlay(uri, href, name) {
+  const kind = uri.split(':')[1];
+  const body = kind === 'track' || kind === 'episode' ? { uris: [uri] } : { context_uri: uri };
+  toast('Starting ' + name + '…');
+  try {
+    const r = await spApi('PUT', '/me/player/play', body);
+    if (r.ok) { toast('Playing ' + name); setTimeout(spPoll, 700); setTimeout(spPoll, 2000); return; }
+    if (r.status === 403) { S.sp.noCtl = true; save(); }
+  } catch (e) {}
+  location.href = href;
 }
 async function spPoll() {
   if (!spConnected() || spBusy) return;
@@ -2073,22 +2177,25 @@ function logCall(name, num) {
 }
 
 /* ---------- Messages ---------- */
-let msgTo = 0;
+let msgTo = 0;   // a favourite's number in the list, -1 for "choose in Messages", or 'g' and a group's number
 function renderMsgs() {
-  if (msgTo >= S.favs.length) msgTo = S.favs.length ? 0 : -1;
-  const to = S.favs.map((f, i) => `<button type="button" class="chip" data-to="${i}" aria-pressed="${msgTo === i}">${avatar(f.name)}<span>${esc(f.name)}</span></button>`);
+  if (typeof msgTo === 'string' ? !S.groups[+msgTo.slice(1)] : msgTo >= S.favs.length) msgTo = S.favs.length ? 0 : -1;
+  const grp = typeof msgTo === 'string' ? S.groups[+msgTo.slice(1)] : null;
+  const to = S.favs.map((f, i) => `<button type="button" class="chip" data-to="${i}" aria-pressed="${msgTo === i}">${avatar(f.name)}<span>${esc(f.name)}</span></button>`)
+    .concat(S.groups.map((g, i) => `<button type="button" class="chip" data-to="g${i}" aria-pressed="${msgTo === 'g' + i}">${groupAv()}<span>${esc(g.name)}</span></button>`));
   to.push(`<button type="button" class="chip" data-to="-1" aria-pressed="${msgTo === -1}">${ic('msg')}<span>Choose in Messages</span></button>`);
   to.push(`<button type="button" class="chip add" data-act="addFav">${ic('plus')}<span>${S.favs.length ? 'Add someone' : 'Add your people'}</span></button>`);
+  to.push(`<button type="button" class="chip add" data-act="addGroup">${ic('people')}<span>${S.groups.length ? 'New group' : 'Add a group chat'}</span></button>`);
   $('#msgTo').innerHTML = to.join('');
-  const num = msgTo >= 0 && S.favs[msgTo] ? S.favs[msgTo].num : '';
+  const num = !grp && msgTo >= 0 && S.favs[msgTo] ? S.favs[msgTo].num : '';
   const list = [];
   const t = activeTrip();
   if (t && t.eta && t.eta > Date.now()) list.push(['special', 'nav', 'On my way to ' + t.name + ', should be there about ' + fmtClock(new Date(t.eta))]);
   if (fresh()) list.push(['special', 'pin', "Here's where I am: https://www.google.com/maps/search/?api=1&query=" + pos.lat.toFixed(5) + ',' + pos.lon.toFixed(5), 'Send my location']);
   S.replies.forEach((r) => list.push(['', 'send', r]));
-  $('#replies').innerHTML = list.map((r) => `<a class="reply ${r[0]}" href="${esc(smsHref(num, r[2]))}">${ic(r[1])}<span>${esc(r[3] || r[2])}</span></a>`).join('');
-  const who = (S.favs[Math.max(msgTo, 0)] || { name: 'Jess' }).name.split(' ')[0];
-  $('#msgHelp').innerHTML = `<div class="mh">${ic('mic')}<span><b>“Hey Siri, text ${esc(who)} I’m on my way”</b><small>Sends a text without touching the phone. Siri uses your iPhone’s contacts.</small></span></div>
+  $('#replies').innerHTML = list.map((r) => `<a class="reply ${r[0]}" href="${esc(grp ? smsGroupHref(grp, r[2]) : smsHref(num, r[2]))}">${ic(r[1])}<span>${esc(r[3] || r[2])}</span></a>`).join('');
+  const who = grp ? grp.name : (S.favs[Math.max(+msgTo || 0, 0)] || { name: 'Jess' }).name.split(' ')[0];
+  $('#msgHelp').innerHTML = `<div class="mh">${ic('mic')}<span><b>“Hey Siri, ${grp ? 'send a message to' : 'text'} ${esc(who)} I’m on my way”</b><small>${grp ? 'Siri finds group chats that have a name in Messages, so call it what it’s called there.' : 'Sends a text without touching the phone. Siri uses your iPhone’s contacts.'}</small></span></div>
     <div class="mh">${ic('speaker')}<span><b>“Hey Siri, read my messages”</b><small>Reads your new texts out loud through the car, and lets you reply by voice.</small></span></div>
     <button type="button" class="mh" data-act="textsHelp">${ic('car')}<span><b>Set up texts and calls in the car</b><small>See them on the car’s screen, and let Siri send without asking “Send it?”. iPhones don’t let Dash see them itself.</small></span></button>`;
 }
@@ -2176,6 +2283,16 @@ function renderSettings() {
         </ol>
         <button type="button" class="btn block" data-act="recheckPick">Check again</button></details>` : ''}
     </div>
+    <div class="set-card" id="groupSet"><h3>Group chats</h3>
+      ${S.groups.map((g, i) => `<div class="row"><span style="display:flex;align-items:center;gap:12px">${groupAv()}<span><b>${esc(g.name)}</b><small>${esc(g.people.map((x) => x.name || x.num).join(', '))}</small></span></span><span class="acts"><button type="button" class="mini danger" data-grpdel="${i}" aria-label="Take ${esc(g.name)} off Dash">${ic('trash')}</button></span></div>`).join('')}
+      <form class="grp-form" id="grpForm" style="margin-top:12px">
+        <input class="field" name="gname" placeholder="Group name, like Family" aria-label="Group name" autocomplete="off">
+        ${S.favs.length ? `<p class="empty" style="margin:12px 2px 8px">Who’s in it? Tap to pick:</p><div class="to">${S.favs.map((f, i) => `<button type="button" class="chip" data-gpick="${i}" aria-pressed="false">${avatar(f.name)}<span>${esc(f.name)}</span></button>`).join('')}</div>` : ''}
+        <input class="field" name="gnums" type="tel" style="margin-top:10px" placeholder="${S.favs.length ? 'Anyone else? Numbers, with commas between' : 'Their numbers, with commas between'}" aria-label="Other phone numbers">
+        <button class="btn primary block" type="submit" style="margin-top:10px">${ic('plus')} Save group</button>
+      </form>
+      <p class="empty" style="margin-top:10px">iPhones don’t let Dash see your group chats, so add the ones you use here, once, with the same people as in Messages. Pick the group on the Messages page, tap a message, and Messages opens with everyone in it. With the same people, it should land in your existing chat.</p>
+    </div>
     <div class="set-card" id="textsSet"><h3>Texts and calls</h3>
       <p class="empty" style="margin-top:8px">iPhones don’t let any website or app read your texts or call history. Only Apple’s own apps and your car can. So you set this part up on the iPhone, once, while parked:</p>
       <ol class="steps">
@@ -2198,7 +2315,7 @@ function renderSettings() {
 const MOVE_PREFIX = 'DASH-MOVE-1:';
 function moveOut() {
   const keep = {};
-  for (const k of ['units', 'temp', 'nav', 'awake', 'lock', 'home', 'work', 'recents', 'favs', 'replies', 'spotify', 'cams', 'camAlerts', 'camVoice']) keep[k] = S[k];
+  for (const k of ['units', 'temp', 'nav', 'awake', 'lock', 'home', 'work', 'recents', 'favs', 'groups', 'replies', 'spotify', 'cams', 'camAlerts', 'camVoice']) keep[k] = S[k];
   if (S.sp && S.sp.clientId) keep.sp = { clientId: S.sp.clientId };
   const text = MOVE_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(keep))));
   navigator.clipboard.writeText(text).then(() => toast('Copied. Now open the new Dash: Settings → Paste setup.', 5000), () => prompt('Copy all of this:', text));
@@ -2432,6 +2549,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.closest('#voiceSheet') && (t.tagName === 'A' || d.act || d.pick)) setTimeout(closeVoice, 300);
   if (t.closest('#contactIntro') && d.act && d.act !== 'introLater') doneAsking();
+  if (d.spplay) { if (spCanPlayHere()) { e.preventDefault(); spPlay(d.spplay, t.href, d.name || 'it'); } return; }
   if (d.dialed) { logCall('', d.dialed); return; }
   if (d.call != null) { const f = S.favs[+d.call]; if (f) logCall(f.name, f.num); return; }
   if (d.recall != null) { const c = S.calls[+d.recall]; if (c) logCall(c.name, c.num); return; }
@@ -2444,7 +2562,9 @@ document.addEventListener('click', (e) => {
   if (d.del) { removeSong(+d.del); return; }
   if (d.key) { if (dial.length < 24) dial += d.key; renderDial(); return; }
   if (d.tab) { phoneTab = d.tab; renderPhone(); return; }
-  if (d.to != null) { msgTo = +d.to; renderMsgs(); return; }
+  if (d.to != null) { msgTo = d.to[0] === 'g' ? d.to : +d.to; renderMsgs(); return; }
+  if (d.gpick != null) { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); return; }
+  if (d.grpdel != null) { const g = S.groups[+d.grpdel]; if (g && confirm('Take the group ' + g.name + ' off Dash? Your chat in Messages stays.')) { S.groups.splice(+d.grpdel, 1); save(); renderSettings(); renderMsgs(); } return; }
   if (d.setk) { S[d.setk] = d.val; save(); afterSetting(d.setk); return; }
   if (d.toggle) { S[d.toggle] = !S[d.toggle]; save(); afterSetting(d.toggle); return; }
   if (d.unset) { if (confirm('Remove your ' + d.unset + ' address?')) { S[d.unset] = null; save(); renderSettings(); renderChips(); } return; }
@@ -2458,6 +2578,7 @@ document.addEventListener('click', (e) => {
     case 'next': ctlStep(1); break;
     case 'endTrip': S.trip = null; save(); renderHome(); break;
     case 'closePlace': closePlace(); break;
+    case 'addGroup': show('settings'); setTimeout(() => { const f = $('#grpForm'); if (f) { f.scrollIntoView({ block: 'start' }); if (!typingLocked()) f.elements.gname.focus(); } }, 60); break;
     case 'textsHelp': show('settings'); setTimeout(() => { const f = $('#textsSet'); if (f) f.scrollIntoView({ block: 'start' }); }, 50); break;
     case 'addFav': show('settings'); setTimeout(() => { const f = $('#favSet'); if (f) f.scrollIntoView({ block: 'start' }); }, 50); break;
     case 'clearCalls': S.calls = []; save(); renderPhone(); break;
@@ -2469,6 +2590,10 @@ document.addEventListener('click', (e) => {
     case 'pasteNum': pasteNum(); break;
     case 'recheckPick': if ('contacts' in navigator) location.reload(); else toast("This iPhone still isn't offering the contact list. Use one of the ways above.", 5000); break;
     case 'addSpot': addSpotify(); break;
+    case 'spSetup': show('settings'); setTimeout(() => { const f = $('#spotSet'); if (f) f.scrollIntoView({ block: 'start' }); }, 50); break;
+    case 'spReconnect': spConnect(S.sp && S.sp.clientId); break;
+    case 'spLists': spLoadLists(true); break;
+    case 'spAllLists': spAllLists = !spAllLists; renderSpotify(); break;
     case 'openNow': openNow(); break;
     case 'closeNow': closeNow(); break;
     case 'shuffle': ctlShuffle(); break;
@@ -2504,6 +2629,18 @@ document.addEventListener('submit', (e) => {
     const f = e.target;
     const name = f.elements.fname.value, num = f.elements.fnum.value;
     if (addFav(name, num)) { toast('Added ' + (name.trim() || 'favourite')); renderSettings(); }
+  }
+  if (e.target.id === 'grpForm') {
+    e.preventDefault();
+    const f = e.target, name = f.elements.gname.value.trim();
+    const people = $$('#grpForm [data-gpick][aria-pressed="true"]').map((b) => S.favs[+b.dataset.gpick]).filter(Boolean).map((x) => ({ name: x.name, num: x.num }));
+    f.elements.gnums.value.split(/[,;\n]+/).map((x) => x.trim()).filter((x) => telNum(x).replace(/\D/g, '').length >= 3).forEach((num) => { if (!people.some((q) => telNum(q.num) === telNum(num))) people.push({ name: '', num }); });
+    if (!name) { toast('Give the group a name'); f.elements.gname.focus(); return; }
+    if (people.length < 2) { toast('Pick at least two people'); return; }
+    S.groups.push({ name, people }); save();
+    msgTo = 'g' + (S.groups.length - 1);
+    toast('Saved ' + name); renderSettings(); renderMsgs();
+    return;
   }
   if (e.target.id === 'searchForm') {
     e.preventDefault(); clearTimeout(qTimer);
