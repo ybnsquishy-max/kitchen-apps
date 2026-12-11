@@ -1925,14 +1925,22 @@ async function spTracks(kind, id) {
   if (hit && Date.now() - hit.t < 10 * 60e3) return hit;
   const tracks = [];
   let total = 0;
+  // Since February 2026 Spotify reads a playlist's songs from /items; the old /tracks address is refused.
+  // The old one stays as a backup, in case an account still uses it.
   let next = kind === 'album' ? '/albums/' + id + '/tracks?limit=50&market=from_token'
-    : '/playlists/' + id + '/tracks?limit=100&market=from_token&additional_types=track,episode';
-  for (let page = 0; next && page < 6; page++) {
+    : '/playlists/' + id + '/items?limit=50&market=from_token&additional_types=track,episode';
+  for (let page = 0; next && page < 10; page++) {
     let r = await spApi('GET', next);
-    // Spotify has been renaming "tracks" to "items" for playlists; try the new name too.
-    if (page === 0 && kind === 'playlist' && (r.status === 404 || r.status === 410)) r = await spApi('GET', next.replace('/tracks?', '/items?'));
+    const backups = page ? [] : kind === 'album' ? ['/albums/' + id + '?market=from_token']
+      : ['/playlists/' + id + '/items?limit=50', '/playlists/' + id + '/tracks?limit=100&market=from_token&additional_types=track,episode'];
+    for (const b of backups) {
+      if (r.ok || r.status === 429) break;
+      const r2 = await spApi('GET', b);
+      if (r2.ok) r = r2;
+    }
     if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
-    const j = await r.json();
+    let j = await r.json();
+    if (j && j.tracks && Array.isArray(j.tracks.items)) j = j.tracks;   // a whole album, from the backup
     total = j.total || 0;
     (j.items || []).forEach((x) => {
       const t = kind === 'album' ? x : x && (x.track || x.item);
@@ -1952,7 +1960,7 @@ async function openSpMenu(kind, id, name, img, href) {
     if (pls && pls.id === id) { pls.tracks = got.tracks; pls.total = got.total; }
   } catch (e) {
     if (pls && pls.id === id) pls.err = e.status === 404 || e.status === 403
-      ? 'Spotify doesn’t let apps like Dash look inside some playlists, such as the ones Spotify makes for you (Discover Weekly, Daily Mix). You can still tap Play or Shuffle.'
+      ? 'Spotify only lets apps like Dash look inside playlists you made or share with friends, not ones Spotify makes for you (Discover Weekly, Daily Mix). You can still tap Play or Shuffle.'
       : 'Couldn’t load the songs. Check the internet, or tap Play.';
   }
   if (pls && pls.id === id) renderPls();
@@ -2018,16 +2026,17 @@ function renderSong() {
     `<a class="ss-act" href="${esc(spotHref({ kind: isTrack ? 'track' : 'episode', id }))}"${spotTarget}>${ic('eq')}<span>Open in Spotify</span></a>`
   ].join('');
 }
+// Since February 2026 Liked Songs go through /me/library; the old /me/tracks stays as a backup.
 async function spLikedCheck(id) {
-  let r = await spApi('GET', '/me/tracks/contains?ids=' + id);
-  if (r.status === 404 || r.status === 410) r = await spApi('GET', '/me/library/contains?uris=' + encodeURIComponent('spotify:track:' + id));
+  let r = await spApi('GET', '/me/library/contains?uris=' + encodeURIComponent('spotify:track:' + id));
+  if (!r.ok && r.status !== 429) r = await spApi('GET', '/me/tracks/contains?ids=' + id);
   if (!r.ok) return null;
   const j = await r.json();
   return Array.isArray(j) ? !!j[0] : null;
 }
 async function spLikedSet(id, on) {
-  let r = await spApi(on ? 'PUT' : 'DELETE', '/me/tracks?ids=' + id);
-  if (r.status === 404 || r.status === 410) r = await spApi(on ? 'PUT' : 'DELETE', '/me/library?uris=' + encodeURIComponent('spotify:track:' + id));
+  let r = await spApi(on ? 'PUT' : 'DELETE', '/me/library?uris=' + encodeURIComponent('spotify:track:' + id));
+  if (!r.ok && r.status !== 429) r = await spApi(on ? 'PUT' : 'DELETE', '/me/tracks?ids=' + id);
   return r.ok;
 }
 async function spQueue(uri, name) {
@@ -3141,7 +3150,7 @@ window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
   });
   // Ask the website which version is newest (never cached), so a phone that
   // resumed an old copy, or saw a slow connection, still catches up.
-  var VERSION = '8d39a2b7c0';
+  var VERSION = '5817ed7b49';
   var offered = false;
   function hardRefresh() {
     if (busy()) {
