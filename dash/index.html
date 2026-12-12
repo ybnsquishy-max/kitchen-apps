@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-title" content="Dash">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/favicon-32.png?v=neon" sizes="32x32">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon-neon.png">
+<link rel="icon" href="icons/favicon-32-cp.png" sizes="32x32">
+<link rel="icon" href="icons/icon-cp.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon-cp.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <style>
 :root{--bg:#0A0F13;--card:#141C23;--card2:#1D2831;--line:#24313D;--ink:#E8EEF2;--dim:#8C9AA7;--accent:#3DDC97;--blue:#2BB6F0;--red:#FF5A5F;--amber:#FFB547;
@@ -703,7 +703,7 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
 
 <div class="overlay" id="welcome" hidden>
   <div class="wl">
-    <img src="icons/icon-192-neon.png" alt="">
+    <img src="icons/icon-192-cp.png" alt="">
     <h1>Dash</h1>
     <p class="lead">Car mode for your phone.</p>
     <ul id="wlList"></ul>
@@ -2658,7 +2658,7 @@ function setMeta(s) {
   if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
   // The cover shows on the lock screen, and on car stereos that show pictures.
   const u = artUrl(s);
-  navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: s.artist || '', album: 'Dash', artwork: u ? [{ src: u, sizes: '512x512', type: s.art.type || 'image/jpeg' }] : [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: s.artist || '', album: 'Dash', artwork: u ? [{ src: u, sizes: '512x512', type: s.art.type || 'image/jpeg' }] : [{ src: 'icons/icon-512-cp.png', sizes: '512x512', type: 'image/png' }] });
 }
 const mmss = (t) => (isFinite(t) ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') : '0:00');
 function renderTime() {
@@ -3384,7 +3384,7 @@ window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
 <script>
 (function () {
   var KEY = 'dash_just_updated';
-  var NEWS = 'Dash updated: speed camera warnings, from the public map plus any you mark yourself.' + (/iPhone|iPad/.test(navigator.userAgent) ? ' For the new logo: Settings → Copy my Dash setup, then add Dash to your home screen again and paste it in.' : '');
+  var NEWS = 'Dash updated: a CarPlay-style home screen with a live map, an Apps screen, and a new logo.' + (/iPhone|iPad/.test(navigator.userAgent) ? ' For the new logo: Settings → Copy my Dash setup, then add Dash to your home screen again and paste it in.' : '');
   function banner(text, action, label, ms) {
     var b = document.createElement('div');
     b.setAttribute('role', 'status');
@@ -3412,7 +3412,7 @@ window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
   });
   // Ask the website which version is newest (never cached), so a phone that
   // resumed an old copy, or saw a slow connection, still catches up.
-  var VERSION = '6a80bdfcba';
+  var VERSION = 'ca3a45539a';
   var offered = false;
   function hardRefresh() {
     if (busy()) {
