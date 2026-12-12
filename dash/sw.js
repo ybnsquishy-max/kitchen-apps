@@ -1,6 +1,6 @@
-// Offline support for the installable Dash app (version ca3a45539a).
+// Offline support for the installable Dash app (version b19ba7616e).
 // Your places, favourites and songs live in the browser's storage, which updates never touch.
-const CACHE = 'dash-ca3a45539a';
+const CACHE = 'dash-b19ba7616e';
 const SHARE = 'dash-share';   // a contact handed to Dash from another app, kept across updates
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'icons/icon-cp.svg', 'icons/icon-192-cp.png', 'icons/icon-512-cp.png', 'icons/icon-maskable-512-cp.png', 'icons/apple-touch-icon-cp.png', 'icons/favicon-32-cp.png'];
 

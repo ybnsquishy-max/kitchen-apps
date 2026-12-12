@@ -440,6 +440,27 @@ a{color:inherit;text-decoration:none}
 .seg{display:flex;background:var(--card);border-radius:16px;padding:4px;gap:4px;margin:4px 0 12px}
 .seg button{flex:1;min-height:48px;border:0;border-radius:12px;background:none;font-size:16px;font-weight:650;color:var(--dim);padding:0 8px}
 .seg button[aria-pressed="true"]{background:var(--card2);color:var(--ink)}
+#phoneTabs button{padding:0 4px}
+@media (max-width:400px){#phoneTabs button{font-size:14.5px}}
+@media (max-width:360px){#phoneTabs{gap:2px}#phoneTabs button{font-size:13.5px;padding:0 2px}}
+.ct-search{position:sticky;top:0;z-index:2;background:var(--bg);padding-bottom:10px;box-shadow:0 -24px 0 var(--bg)}
+.ct-search .field{margin:0}
+.ct-list{background:var(--card);border-radius:18px;padding:2px 12px}
+.ct-letter{font-size:13px;font-weight:800;color:var(--accent);padding:12px 2px 2px;letter-spacing:.06em}
+.ct-row{display:flex;align-items:center;gap:8px;min-height:68px;border-bottom:1px solid var(--line)}
+.ct-row:last-child,.ct-row.open{border-bottom:0}
+.ct-call{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:6px 0;color:inherit;text-decoration:none;background:none;border:0;text-align:left;font:inherit}
+.ct-call .av{width:46px;height:46px;font-size:17px}
+.ct-btn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;border:0;background:var(--card2);color:var(--dim)}
+.ct-btn.msg{background:rgba(43,182,240,.14);color:var(--blue)}
+.ct-btn.star[aria-pressed="true"]{color:#FFC94D}
+.ct-btn.star[aria-pressed="true"] .ic{fill:currentColor}
+.ct-nums{display:flex;flex-direction:column;gap:6px;padding:0 0 10px 58px;border-bottom:1px solid var(--line)}
+.ct-nums:last-child{border-bottom:0}
+.ct-num{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border-radius:14px;background:rgba(48,200,94,.14);color:#30C85E;font-weight:700;text-decoration:none}
+.ct-num small{color:var(--dim);font-weight:600}
+.ct-foot{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.ct-how h3{margin:0 0 6px}
 .favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .fav{display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:var(--card);min-height:84px;min-width:0}
 .fav div{min-width:0}
@@ -653,6 +674,7 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
           <div id="songList"></div>
           <input type="file" id="songFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" multiple hidden>
           <input type="file" id="cardFile" accept=".vcf,.vcard,text/vcard,text/x-vcard,text/directory" multiple hidden>
+          <input type="file" id="allCardFile" accept=".vcf,.vcard,text/vcard,text/x-vcard,text/directory" multiple hidden>
         </div>
       </div>
     </section>
@@ -660,6 +682,7 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
     <section class="panel" id="p-phone" aria-label="Phone">
       <div class="seg" id="phoneTabs">
         <button type="button" data-tab="favs">Favourites</button>
+        <button type="button" data-tab="contacts">Contacts</button>
         <button type="button" data-tab="keypad">Keypad</button>
         <button type="button" data-tab="recent">Recents</button>
       </div>
@@ -894,6 +917,7 @@ const ICONS = {
   swap: '<path d="M7 4v13M4 14l3 3 3-3M17 20V7M14 10l3-3 3 3"/>',
   cam: '<path d="M3 7h3l2-2h5l2 2h6v12H3z"/><circle cx="13" cy="13" r="3.5"/>',
   speaker: '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-10 9"/>',
   more: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
@@ -915,7 +939,7 @@ const DEFAULTS = () => ({
   nav: isIOS ? 'apple' : 'google',
   awake: true, lock: true,
   home: null, work: null, recents: [], trip: null,
-  favs: [], calls: [], groups: [],
+  favs: [], calls: [], groups: [], contacts: [],
   replies: ['On my way', 'Running about 10 minutes late', "I'm here", "Driving, I'll call you soon", "Can't talk right now, I'm driving"],
   started: false, lastSong: null, shuffle: false, repeat: 'off', wx: null, spotify: [], askedContacts: false,
   holdTalk: true, handsFree: false,
@@ -1830,7 +1854,10 @@ function runCommand(raw) {
     if (/^[\d\s+()-]{3,}$/.test(who)) return done('Tap to call ' + who + '.', `<a class="go call" href="${esc(telHref(who))}" data-dialed="${esc(telNum(who))}">${ic('phone')} CALL</a>`);
     const hit = findFav(who);
     if (hit) return done(`Tap to call ${hit.f.name}.`, `<a class="go call" href="${esc(telHref(hit.f.num))}" data-call="${hit.i}">${ic('phone')} CALL ${esc(hit.f.name.toUpperCase())}</a>`);
-    return done(`${capFirst(who)} isn't in your Dash favourites. Say “Hey Siri, call ${who}” to use your contacts.`, `<button type="button" class="btn block" data-act="addFav">${ic('plus')} Add favourites</button>`);
+    const cs = findContacts(who);
+    if (cs.length) return done(cs.length > 1 ? `Which ${capFirst(who)}? Tap one to call.` : `Tap to call ${S.contacts[cs[0]].name}.`,
+      cs.map((i) => { const c = S.contacts[i]; return `<a class="go call" href="${esc(telHref(c.nums[0].num))}" data-ctnum="${i}:0">${ic('phone')} CALL ${esc(c.name.toUpperCase())}</a>`; }).join(''));
+    return done(`${capFirst(who)} isn't in Dash yet. Say “Hey Siri, call ${who}” to use your iPhone’s contacts.`, `<button type="button" class="btn block" data-act="addFav">${ic('plus')} Add favourites</button>`);
   }
   if ((m = t.match(/^(?:text|message|tell|sms|send (?:a )?(?:text|message) to)\s+(.+)$/))) {
     const gh = findGroup(m[1]);
@@ -1839,13 +1866,13 @@ function runCommand(raw) {
       body = body ? capFirst(body) : S.replies[0];
       return done(`Tap to send “${body}” to ${gh.g.name}.`, `<a class="go" href="${esc(smsGroupHref(gh.g, body))}">${ic('send')} SEND</a>`);
     }
-    const hit = findFav(m[1].replace(/^my\s+/, ''));
+    const hit = findFav(m[1].replace(/^my\s+/, '')) || findContact(m[1].replace(/^my\s+/, ''));
     if (hit) {
       let body = hit.rest.replace(/^\s*(that|saying|say)\s+/, '').trim();
       body = body ? capFirst(body) : S.replies[0];
       return done(`Tap to send “${body}” to ${hit.f.name}.`, `<a class="go" href="${esc(smsHref(hit.f.num, body))}">${ic('send')} SEND</a>`);
     }
-    return done(`They aren't in your Dash favourites. Say “Hey Siri, text” and their name to use your contacts.`, `<button type="button" class="btn block" data-act="addFav">${ic('plus')} Add favourites</button>`);
+    return done(`They aren't in Dash yet. Say “Hey Siri, text” and their name to use your iPhone’s contacts.`, `<button type="button" class="btn block" data-act="addFav">${ic('plus')} Add favourites</button>`);
   }
   if (/^(?:play|open|start|launch)\s+spotify$/.test(t) || t === 'spotify') return done('Tap to open Spotify.', spotBtn(MUSIC_APPS[0].href, 'OPEN SPOTIFY'));
   if ((m = t.match(/^(?:play|put on|open|start)\s+(.+?)\s+(?:on|in|from|with|using)\s+spotify$/)) || (m = t.match(/^spotify\s+(?:play\s+)?(.+)$/))) {
@@ -1970,7 +1997,7 @@ function carMark(i) {
   renderCar(); carScroll();
 }
 function openPic(i) {
-  const st = CAR_STEPS[i];
+  const st = typeof i === 'object' ? i : CAR_STEPS[i];
   $('#picTtl').textContent = st.t;
   $('#picX').innerHTML = ic('x');
   const img = $('#picImg');
@@ -2707,6 +2734,14 @@ function renderPhone() {
          <button type="button" class="fav add" data-act="addFav">${ic('plus')} Add</button></div>`
       : `<p class="empty">Add the people you call most, then call them with one tap. Calls go through your phone, so you'll hear them in the car over Bluetooth. You can also say “Hey Siri, call…”.</p>
          <button type="button" class="btn primary block" data-act="addFav">${ic('plus')} Add favourites</button>`;
+  } else if (phoneTab === 'contacts') {
+    if (!S.contacts.length) { body.innerHTML = ctHowHtml(); return; }
+    body.innerHTML = `<div class="ct-search"><input class="field" id="ctSearch" type="search" placeholder="Search ${S.contacts.length} contacts" aria-label="Search contacts" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(ctQ)}"></div>
+      <div id="ctList"></div>
+      <div class="ct-foot"><button type="button" class="btn block" data-act="ctFile">${ic('people')} Update my contacts</button>
+        <button type="button" class="btn block" data-act="ctClear">Remove all contacts from Dash</button></div>`;
+    $('#ctSearch').addEventListener('input', (e) => { ctQ = e.target.value; ctOpen = -1; renderCtList(); });
+    renderCtList();
   } else if (phoneTab === 'keypad') {
     body.innerHTML = `<div class="dial"><div class="dial-left"><div class="dial-num" id="dialNum"></div>
       <div class="dial-act"><a class="call-btn" id="callBtn" href="tel:" aria-label="Call">${ic('phone')}</a><button type="button" class="bksp" id="bksp" aria-label="Delete">${ic('bksp')}</button></div></div>
@@ -2850,11 +2885,14 @@ function renderSettings() {
       ${S.groups.map((g, i) => `<div class="row"><span style="display:flex;align-items:center;gap:12px">${groupAv()}<span><b>${esc(g.name)}</b><small>${esc(g.people.map((x) => x.name || x.num).join(', '))}</small></span></span><span class="acts"><button type="button" class="mini danger" data-grpdel="${i}" aria-label="Take ${esc(g.name)} off Dash">${ic('trash')}</button></span></div>`).join('')}
       <form class="grp-form" id="grpForm" style="margin-top:12px">
         <input class="field" name="gname" placeholder="Group name, like Family" aria-label="Group name" autocomplete="off">
-        ${S.favs.length ? `<p class="empty" style="margin:12px 2px 8px">Who’s in it? Tap to pick:</p><div class="to">${S.favs.map((f, i) => `<button type="button" class="chip" data-gpick="${i}" aria-pressed="false">${avatar(f.name)}<span>${esc(f.name)}</span></button>`).join('')}</div>` : ''}
+        ${S.favs.length || S.contacts.length ? `<p class="empty" style="margin:12px 2px 8px">Who’s in it? Tap to pick:</p>` : ''}
+        <div class="to" id="grpTo">${S.favs.map((f, i) => `<button type="button" class="chip" data-gpick="${i}" aria-pressed="false">${avatar(f.name)}<span>${esc(f.name)}</span></button>`).join('')}</div>
+        ${S.contacts.length ? `<button type="button" class="btn block" style="margin-top:10px" data-act="grpContacts">${ic('people')} Pick from all my contacts</button>`
+          : `<button type="button" class="btn block" style="margin-top:10px" data-act="grpNoContacts">${ic('people')} Pick from all my contacts</button>`}
         <input class="field" name="gnums" type="tel" style="margin-top:10px" placeholder="${S.favs.length ? 'Anyone else? Numbers, with commas between' : 'Their numbers, with commas between'}" aria-label="Other phone numbers">
         <button class="btn primary block" type="submit" style="margin-top:10px">${ic('plus')} Save group</button>
       </form>
-      <p class="empty" style="margin-top:10px">iPhones don’t let Dash see your group chats, so add the ones you use here, once, with the same people as in Messages. Pick the group on the Messages page, tap a message, and Messages opens with everyone in it. With the same people, it should land in your existing chat.</p>
+      <p class="empty" style="margin-top:10px">iPhones don’t let Dash see your group chats, so add the ones you use here, once, with the same people as in Messages. Using CarPlay? The Messages app on the car’s screen already shows all your chats, groups too. Pick the group on the Messages page, tap a message, and Messages opens with everyone in it. With the same people, it should land in your existing chat.</p>
     </div>
     <div class="set-card" id="textsSet"><h3>Texts and calls</h3>
       <p class="empty" style="margin-top:8px">iPhones don’t let any website or app read your texts or call history. Only Apple’s own apps and your car can. So you set this part up on the iPhone, once, while parked:</p>
@@ -2866,7 +2904,7 @@ function renderSettings() {
       <p class="empty">Dash’s Messages page works as before: tap a quick message and Messages opens with it filled in, then tap <b>Send</b>. iPhones always ask for that one tap when a website starts a text.</p>
     </div>
     <div class="set-card"><h3>Move Dash</h3>
-      <p class="empty" style="margin-top:8px">Adding Dash to your home screen again (for example, to get the new logo)? Copy your setup here first, then paste it into the new Dash. Places, favourites, messages and Spotify playlists come with it; songs and the Spotify connection don’t.</p>
+      <p class="empty" style="margin-top:8px">Adding Dash to your home screen again (for example, to get the new logo)? Copy your setup here first, then paste it into the new Dash. Places, favourites, contacts, messages and Spotify playlists come with it; songs and the Spotify connection don’t.</p>
       <button type="button" class="btn block" data-act="moveOut">Copy my Dash setup</button>
       <button type="button" class="btn block" style="margin-top:8px" data-act="moveIn">Paste setup from my old Dash</button>
     </div>
@@ -2878,7 +2916,7 @@ function renderSettings() {
 const MOVE_PREFIX = 'DASH-MOVE-1:';
 function moveOut() {
   const keep = {};
-  for (const k of ['units', 'temp', 'nav', 'awake', 'lock', 'home', 'work', 'recents', 'favs', 'groups', 'replies', 'spotify', 'cams', 'camAlerts', 'camVoice']) keep[k] = S[k];
+  for (const k of ['units', 'temp', 'nav', 'awake', 'lock', 'home', 'work', 'recents', 'favs', 'groups', 'contacts', 'calls', 'replies', 'spotify', 'cams', 'camAlerts', 'camVoice', 'look', 'carDone']) if (S[k] !== undefined) keep[k] = S[k];
   if (S.sp && S.sp.clientId) keep.sp = { clientId: S.sp.clientId };
   const text = MOVE_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(keep))));
   navigator.clipboard.writeText(text).then(() => toast('Copied. Now open the new Dash: Settings → Paste setup.', 5000), () => prompt('Copy all of this:', text));
@@ -2895,7 +2933,7 @@ async function moveIn() {
     delete data.sp;
     Object.assign(S, data); save();
     toast('Setup moved in ✓', 3000);
-    renderSettings(); renderHome(); renderChips(); renderSpotify(); renderHomePlay();
+    renderSettings(); renderHome(); renderChips(); renderSpotify(); renderHomePlay(); applyLook(); renderCarBtn();
   } catch (e) { toast('That setup couldn’t be read. Copy it again from the old Dash.', 4500); }
 }
 // The ways to get people in, as the phone allows. iPhones have no "allow
@@ -2936,6 +2974,99 @@ async function pickContacts() {
     }
     openContacts(people, 'Choose who to add');
   } catch (e) {}
+}
+
+/* ---------- All your contacts (Phone → Contacts) ---------- */
+// iPhones never let a website read the contact list, but the Contacts app
+// can save the whole list as one file, and Dash reads that file.
+let ctQ = '', ctOpen = -1;
+const ctKey = (c) => c.name.toLowerCase() + '|' + telNum(c.nums[0].num);
+function addContacts(people) {
+  const have = new Map(S.contacts.map((c, i) => [ctKey(c), i]));
+  let added = 0;
+  for (const p of people) {
+    if (!p.nums || !p.nums.length) continue;
+    const c = { name: String(p.name || p.nums[0].num).trim(), nums: p.nums.slice(0, 5).map((t) => ({ num: String(t.num).trim(), label: t.label || '' })) };
+    const k = ctKey(c);
+    if (have.has(k)) S.contacts[have.get(k)] = c;
+    else { have.set(k, S.contacts.length); S.contacts.push(c); added++; }
+  }
+  S.contacts.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  save();
+  return added;
+}
+function ctDone(n) {
+  toast(n ? 'Added ' + n + (n === 1 ? ' contact' : ' contacts') + ' ✓' : 'Your contacts are up to date ✓', 3500);
+  ctQ = ''; ctOpen = -1; phoneTab = 'contacts';
+  if (panel === 'phone') renderPhone(); else show('phone');
+}
+async function readAllCards(files) {
+  let people = [];
+  for (const f of files) { try { people = people.concat(parseVcards(await f.text())); } catch (e) {} }
+  if (!people.length) { toast(isIOS ? 'No phone numbers in that file. In Contacts tap Lists, hold All Contacts, then Export.' : 'No phone numbers in that file.', 6000); return; }
+  ctDone(addContacts(people));
+}
+async function pickAllContacts() {
+  try {
+    const list = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+    const people = (list || []).map((c) => ({ name: ((c.name || [])[0] || '').trim(), nums: (c.tel || []).filter(Boolean).map((t) => ({ num: String(t).trim(), label: '' })) })).filter((c) => c.nums.length);
+    if (people.length) ctDone(addContacts(people));
+  } catch (e) {}
+}
+function ctHowHtml() {
+  return `<div class="card ct-how"><h3>Add all your contacts</h3>
+    ${isIOS ? `<p class="empty" style="margin:0">iPhones don’t let websites read your contacts, but the Contacts app can save them all as one file for Dash. Do this once, while parked:</p>
+    <ol class="steps">
+      <li>Open the <b>Contacts</b> app.</li>
+      <li>Tap <b>Lists</b> at the top left.</li>
+      <li>Press and hold <b>All Contacts</b> (it may say <b>All iCloud</b> or <b>All iPhone</b>), then tap <b>Export</b>.</li>
+      <li>Tap <b>Save to Files</b>, then <b>Save</b>.</li>
+      <li>Come back here, tap the button below and pick that file. It’s called something like <b>All Contacts.vcf</b>.</li>
+    </ol>` : `<p class="empty" style="margin:0">In your Contacts app, find <b>Export</b> (often under Settings or Fix &amp; manage) and save your contacts as a <b>.vcf</b> file. Then tap below and pick it.</p>`}
+    <button type="button" class="btn primary block" data-act="ctFile">${ic('people')} Choose the contacts file</button>
+    ${isIOS ? `<button type="button" class="btn block" style="margin-top:8px" data-act="ctPics">${ic('image')} Show me with pictures</button>` : ''}
+    ${canPick ? `<button type="button" class="btn block" style="margin-top:8px" data-act="ctPick">Pick from my contacts instead</button>` : ''}
+    <p class="empty" style="margin:10px 0 0">Your contacts stay on this phone, inside Dash. Nothing is sent anywhere.</p></div>`;
+}
+function renderCtList() {
+  const el = $('#ctList');
+  if (!el) return;
+  const q = ctQ.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+  const rows = S.contacts.map((c, i) => [c, i]).filter(([c]) => !q || c.name.toLowerCase().includes(q) || (qd.length > 2 && c.nums.some((t) => telNum(t.num).includes(qd))));
+  let html = '', last = '';
+  for (const [c, i] of rows.slice(0, 400)) {
+    const ch = c.name.trim().charAt(0).toUpperCase(), L = /[A-Z]/.test(ch) ? ch : '#';
+    if (!q && L !== last) { html += `<div class="ct-letter">${L}</div>`; last = L; }
+    const t = c.nums[0], fav = favHas(t.num), many = c.nums.length > 1, open = many && ctOpen === i;
+    const txt = `${avatar(c.name)}<span class="c-txt"><b>${esc(c.name)}</b><span>${many ? c.nums.length + ' numbers · tap to choose' : esc(t.num) + (t.label ? ' · ' + t.label : '')}</span></span>`;
+    html += `<div class="ct-row${open ? ' open' : ''}">${many
+      ? `<button type="button" class="ct-call" data-ctopen="${i}" aria-expanded="${open}">${txt}</button>`
+      : `<a class="ct-call" href="${esc(telHref(t.num))}" data-ctnum="${i}:0">${txt}</a>`}
+      <a class="ct-btn msg" href="sms:${esc(String(t.num).replace(/[^\d+]/g, ''))}" aria-label="Text ${esc(c.name)}">${ic('msg')}</a>
+      <button type="button" class="ct-btn star" data-ctfav="${i}" aria-pressed="${fav}" aria-label="${fav ? esc(c.name) + ' is a favourite' : 'Add ' + esc(c.name) + ' to favourites'}">${ic('star')}</button></div>`;
+    if (open) html += `<div class="ct-nums">${c.nums.map((n, j) => `<a class="ct-num" href="${esc(telHref(n.num))}" data-ctnum="${i}:${j}">${ic('phone')}<span>${esc(n.num)}${n.label ? ` <small>${n.label}</small>` : ''}</span></a>`).join('')}</div>`;
+  }
+  el.innerHTML = rows.length
+    ? `<div class="ct-list">${html}</div>` + (rows.length > 400 ? '<p class="empty">Showing the first 400. Search to find someone else.</p>' : '')
+    : '<p class="empty">No one matches that.</p>';
+}
+// Everyone called exactly that (full name, or else first name), for "call …".
+function findContacts(s) {
+  s = s.toLowerCase().trim();
+  const full = [], first = [];
+  S.contacts.forEach((c, i) => { const n = c.name.toLowerCase().trim(); if (n === s) full.push(i); else if (n.split(' ')[0] === s) first.push(i); });
+  return (full.length ? full : first).slice(0, 3);
+}
+function findContact(s) {
+  s = s.toLowerCase().trim();
+  let best = null;
+  for (let i = 0; i < S.contacts.length; i++) {
+    const c = S.contacts[i], full = c.name.toLowerCase(), first = full.split(' ')[0];
+    const hit = (len) => ({ ci: i, f: { name: c.name, num: c.nums[0].num }, rest: s.slice(len) });
+    if (s === full || s.startsWith(full + ' ')) return hit(full.length);
+    if (!best && first.length > 1 && (s === first || s.startsWith(first + ' '))) best = hit(first.length);
+  }
+  return best;
 }
 
 /* ---------- Contacts from a shared contact file (.vcf), which is how iPhones share them ---------- */
@@ -3060,10 +3191,12 @@ async function pasteNum() {
     toast(name ? 'Pasted ' + name + '. Tap Add.' : 'Pasted ' + num + '. Type their name, then tap Add.', 5000);
   }
 }
-let cPeople = [], cPick = [], cWhich = [];
-function openContacts(people, title) {
-  cPeople = people.slice(0, 2000);
-  cPick = cPeople.map((c) => cPeople.length === 1 && !favHas(c.nums[0].num));
+let cPeople = [], cPick = [], cWhich = [], cMode = 'fav';
+function openContacts(people, title, mode) {
+  cMode = mode || 'fav';
+  if (cMode === 'group') cGroupNums = new Set($$('#grpForm [aria-pressed="true"]').map((b) => { try { return telNum(b.dataset.gx ? JSON.parse(b.dataset.gx).num : (S.favs[+b.dataset.gpick] || {}).num); } catch (e) { return ''; } }).filter(Boolean));
+  cPeople = people.slice(0, 3000);
+  cPick = cPeople.map((c) => cPeople.length === 1 && !cHad(c.nums[0].num));
   cWhich = cPeople.map(() => 0);
   $('#cTitle').textContent = title || 'Choose contacts';
   $('#cSearch').value = '';
@@ -3074,25 +3207,44 @@ function openContacts(people, title) {
 }
 function closeContacts() { $('#contactSheet').hidden = true; cPeople = []; }
 const favHas = (num) => S.favs.some((f) => telNum(f.num) === telNum(num));
+// Already in favourites (when adding favourites) or already picked for the group.
+let cGroupNums = new Set();
+const cHad = (num) => cMode === 'group' ? cGroupNums.has(telNum(num)) : favHas(num);
 function renderContacts() {
   const q = $('#cSearch').value.trim().toLowerCase();
-  const rows = cPeople.map((c, i) => [c, i]).filter(([c]) => !q || c.name.toLowerCase().includes(q) || telNum(c.nums.join ? '' : '').includes(q) || c.nums.some((t) => telNum(t.num).includes(q.replace(/\D/g, ''))));
+  const qd = q.replace(/\D/g, '');
+  const rows = cPeople.map((c, i) => [c, i]).filter(([c]) => !q || c.name.toLowerCase().includes(q) || (qd.length > 2 && c.nums.some((t) => telNum(t.num).includes(qd))));
   $('#cList').innerHTML = rows.slice(0, 300).map(([c, i]) => {
-    const t = c.nums[cWhich[i]], had = favHas(t.num), more = c.nums.length > 1;
+    const t = c.nums[cWhich[i]], had = cHad(t.num), more = c.nums.length > 1;
     return `<button type="button" class="c-row" data-ct="${i}" aria-pressed="${!!cPick[i]}"${had ? ' disabled' : ''}>
       <span class="tick">${ic('tick')}</span>${avatar(c.name)}
-      <span class="c-txt"><b>${esc(c.name)}</b><span>${esc(t.num)}${t.label ? ' · ' + t.label : ''}${had ? ' · already added' : ''}</span></span>
+      <span class="c-txt"><b>${esc(c.name)}</b><span>${esc(t.num)}${t.label ? ' · ' + t.label : ''}${had ? (cMode === 'group' ? ' · already in the group' : ' · already added') : ''}</span></span>
       ${more && !had ? `<span class="c-num" data-cnum="${i}" role="button" tabindex="0">${ic('swap')}${c.nums.length}</span>` : ''}
     </button>`;
   }).join('') + (rows.length > 300 ? '<p class="empty">Showing the first 300. Search to find someone else.</p>' : '') +
     (rows.length ? '' : '<p class="empty">No one matches that.</p>');
   const n = cPick.filter(Boolean).length;
   $('#cCount').textContent = n ? n + (n === 1 ? ' chosen' : ' chosen') : cPeople.length + (cPeople.length === 1 ? ' contact' : ' contacts');
-  $('#cAll').textContent = n >= rows.filter(([c, i]) => !favHas(c.nums[cWhich[i]].num)).length && n ? 'Clear' : 'Select all';
-  $('#cAdd').textContent = n ? 'Add ' + n : 'Add';
+  $('#cAll').textContent = n >= rows.filter(([c, i]) => !cHad(c.nums[cWhich[i]].num)).length && n ? 'Clear' : 'Select all';
+  $('#cAdd').textContent = n ? (cMode === 'group' ? 'Add ' + n + ' to the group' : 'Add ' + n) : 'Add';
   $('#cAdd').disabled = !n;
 }
 function addPicked() {
+  if (cMode === 'group') {
+    const to = $('#grpTo');
+    let n = 0;
+    cPeople.forEach((c, i) => {
+      if (!cPick[i] || !to) return;
+      const t = c.nums[cWhich[i]], fi = S.favs.findIndex((f) => telNum(f.num) === telNum(t.num));
+      const fb = fi >= 0 && to.querySelector(`[data-gpick="${fi}"]`);
+      if (fb) { fb.setAttribute('aria-pressed', 'true'); n++; return; }
+      to.insertAdjacentHTML('beforeend', `<button type="button" class="chip" data-gx="${esc(JSON.stringify({ name: c.name, num: t.num }))}" aria-pressed="true">${avatar(c.name)}<span>${esc(c.name)}</span></button>`);
+      n++;
+    });
+    closeContacts();
+    if (n) { toast(n + (n === 1 ? ' person' : ' people') + ' picked. Give the group a name, then Save group.', 4500); const f = $('#grpForm'); if (f) f.scrollIntoView({ block: 'center' }); }
+    return;
+  }
   let n = 0;
   cPeople.forEach((c, i) => { if (cPick[i] && addFav(c.name, c.nums[cWhich[i]].num)) n++; });
   closeContacts();
@@ -3123,6 +3275,17 @@ document.addEventListener('click', (e) => {
   if (d.spplay) { if (spCanPlayHere()) { e.preventDefault(); spPlay(d.spplay, t.href, d.name || 'it'); } return; }
   if (d.dialed) { logCall('', d.dialed); return; }
   if (d.call != null) { const f = S.favs[+d.call]; if (f) logCall(f.name, f.num); return; }
+  if (d.ctnum) { const [ci, j] = d.ctnum.split(':').map(Number), c = S.contacts[ci]; if (c && c.nums[j]) logCall(c.name, c.nums[j].num); return; }
+  if (d.ctopen != null) { ctOpen = ctOpen === +d.ctopen ? -1 : +d.ctopen; renderCtList(); return; }
+  if (d.ctfav != null) {
+    const c = S.contacts[+d.ctfav];
+    if (!c) return;
+    const k = S.favs.findIndex((f) => telNum(f.num) === telNum(c.nums[0].num));
+    if (k >= 0) { if (confirm('Take ' + c.name + ' out of favourites?')) { S.favs.splice(k, 1); save(); } }
+    else if (addFav(c.name, c.nums[0].num)) toast('Added ' + c.name + ' to favourites ★');
+    renderCtList(); renderHome();
+    return;
+  }
   if (d.recall != null) { const c = S.calls[+d.recall]; if (c) logCall(c.name, c.num); return; }
   if (t.id === 'callBtn') { if (dial) logCall('', dial); return; }
   if (d.pick) { show('maps'); setPicking(d.pick); setTimeout(() => { if (!typingLocked()) $('#q').focus(); }, 150); return; }
@@ -3134,7 +3297,7 @@ document.addEventListener('click', (e) => {
   if (d.key) { if (dial.length < 24) dial += d.key; renderDial(); return; }
   if (d.tab) { phoneTab = d.tab; renderPhone(); return; }
   if (d.to != null) { msgTo = d.to[0] === 'g' ? d.to : +d.to; renderMsgs(); return; }
-  if (d.gpick != null) { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); return; }
+  if (d.gpick != null || d.gx != null) { t.setAttribute('aria-pressed', String(t.getAttribute('aria-pressed') !== 'true')); return; }
   if (d.grpdel != null) { const g = S.groups[+d.grpdel]; if (g && confirm('Take the group ' + g.name + ' off Dash? Your chat in Messages stays.')) { S.groups.splice(+d.grpdel, 1); save(); renderSettings(); renderMsgs(); } return; }
   if (d.setk) { S[d.setk] = d.val; save(); afterSetting(d.setk); return; }
   if (d.toggle) { S[d.toggle] = !S[d.toggle]; save(); afterSetting(d.toggle); return; }
@@ -3161,6 +3324,12 @@ document.addEventListener('click', (e) => {
     case 'typeFav': doneAsking(); show('settings'); setTimeout(() => { const f = $('#favForm'); if (f) { f.scrollIntoView({ block: 'center' }); if (!typingLocked()) f.elements.fname.focus(); } }, 60); break;
     case 'pickContacts': pickContacts(); break;
     case 'cardFile': $('#cardFile').click(); break;
+    case 'ctFile': $('#allCardFile').click(); break;
+    case 'ctPick': pickAllContacts(); break;
+    case 'grpContacts': openContacts(S.contacts, 'Who’s in the group?', 'group'); break;
+    case 'grpNoContacts': phoneTab = 'contacts'; show('phone'); toast('Add your contacts here first, then come back to Group chats.', 5000); break;
+    case 'ctPics': openPic({ t: 'Put all your contacts in Dash', pic: 'guide/contacts.jpg' }); break;
+    case 'ctClear': if (confirm('Remove all ' + S.contacts.length + ' contacts from Dash? Your iPhone keeps them, and your favourites stay.')) { S.contacts = []; ctQ = ''; save(); renderPhone(); } break;
     case 'pasteNum': pasteNum(); break;
     case 'recheckPick': if ('contacts' in navigator) location.reload(); else toast("This iPhone still isn't offering the contact list. Use one of the ways above.", 5000); break;
     case 'addSpot': addSpotify(); break;
@@ -3218,6 +3387,7 @@ document.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = e.target, name = f.elements.gname.value.trim();
     const people = $$('#grpForm [data-gpick][aria-pressed="true"]').map((b) => S.favs[+b.dataset.gpick]).filter(Boolean).map((x) => ({ name: x.name, num: x.num }));
+    $$('#grpForm [data-gx][aria-pressed="true"]').forEach((b) => { try { const x = JSON.parse(b.dataset.gx); if (!people.some((q) => telNum(q.num) === telNum(x.num))) people.push({ name: x.name, num: x.num }); } catch (err) {} });
     f.elements.gnums.value.split(/[,;\n]+/).map((x) => x.trim()).filter((x) => telNum(x).replace(/\D/g, '').length >= 3).forEach((num) => { if (!people.some((q) => telNum(q.num) === telNum(num))) people.push({ name: '', num }); });
     if (!name) { toast('Give the group a name'); f.elements.gname.focus(); return; }
     if (people.length < 2) { toast('Pick at least two people'); return; }
@@ -3286,12 +3456,13 @@ $('#songFile').addEventListener('change', (e) => { const files = [...e.target.fi
 $('#passengerBtn').addEventListener('click', () => { passenger = true; $('#lockSheet').hidden = true; toast('Typing is on for this trip'); });
 $('#lockOk').addEventListener('click', () => { $('#lockSheet').hidden = true; });
 $('#cardFile').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) readCardFiles(files); });
+$('#allCardFile').addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) readAllCards(files); });
 $('#cSearch').addEventListener('input', renderContacts);
 $('#cCancel').addEventListener('click', closeContacts);
 $('#cAdd').addEventListener('click', addPicked);
 $('#cAll').addEventListener('click', () => {
   const on = $('#cAll').textContent === 'Select all';
-  cPeople.forEach((c, i) => { cPick[i] = on && !favHas(c.nums[cWhich[i]].num); });
+  cPeople.forEach((c, i) => { cPick[i] = on && !cHad(c.nums[cWhich[i]].num); });
   renderContacts();
 });
 $('#cList').addEventListener('click', (e) => {
@@ -3384,7 +3555,7 @@ window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
 <script>
 (function () {
   var KEY = 'dash_just_updated';
-  var NEWS = 'Dash updated: a CarPlay-style home screen with a live map, an Apps screen, and a new logo.' + (/iPhone|iPad/.test(navigator.userAgent) ? ' For the new logo: Settings → Copy my Dash setup, then add Dash to your home screen again and paste it in.' : '');
+  var NEWS = 'Dash updated: Phone now has a Contacts tab with everyone in it, and group chats can be picked from your contacts.';
   function banner(text, action, label, ms) {
     var b = document.createElement('div');
     b.setAttribute('role', 'status');
@@ -3412,7 +3583,7 @@ window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
   });
   // Ask the website which version is newest (never cached), so a phone that
   // resumed an old copy, or saw a slow connection, still catches up.
-  var VERSION = 'ca3a45539a';
+  var VERSION = 'b19ba7616e';
   var offered = false;
   function hardRefresh() {
     if (busy()) {
