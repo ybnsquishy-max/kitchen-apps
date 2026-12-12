@@ -337,6 +337,42 @@ a{color:inherit;text-decoration:none}
 .ss-act.on .ic{color:#1ED760}
 .sheet.song-sheet{max-width:460px}
 #carBtn.done{color:var(--accent)}
+/* CarPlay-style look */
+.c-map{display:none}
+.cp .c-speed,.cp .c-clock{display:none}
+.cp .c-map{display:block;grid-area:map;padding:0;height:min(40vh,320px)}
+.cp .dash-home{grid-template-areas:"map map" "play play" "dest dest" "favs favs"}
+#homeMap{position:absolute;inset:0;z-index:0;background:#0E1419}
+.hm-tap{position:absolute;inset:0;z-index:1;border:0;background:none;width:100%}
+.hm-speed{position:absolute;left:12px;top:12px;z-index:2;pointer-events:none;background:rgba(10,15,19,.86);border-radius:16px;padding:6px 12px 7px;display:flex;flex-direction:column;align-items:center;min-width:66px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.hm-speed b{font-size:27px;line-height:1.05;font-variant-numeric:tabular-nums}
+.hm-speed span{font-size:11px;color:var(--dim);font-weight:700;letter-spacing:.05em}
+.hm-msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;background:rgba(10,15,19,.86);padding:8px 14px;border-radius:12px;color:var(--dim);font-weight:650;font-size:14px;white-space:nowrap}
+.hm-pin{color:#FF5A5F}.hm-pin .ic{width:34px;height:34px;fill:rgba(255,90,95,.3)}
+#homeMap .leaflet-control-attribution{font-size:9px;background:rgba(10,15,19,.6);color:#8C9AA7}
+#homeMap .leaflet-control-attribution a{color:#8C9AA7}
+#dock button[data-go="apps"]{display:none}
+.cp #dock button[data-go="apps"]{display:flex}
+.app-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:20px 8px;padding:16px 2px}
+.app-t{display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;color:var(--ink);font-size:14px;font-weight:650;text-decoration:none;min-width:0;padding:0}
+.app-t span:last-child{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-i{width:74px;height:74px;border-radius:20px;display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+.app-i .ic{width:38px;height:38px}
+.app-t:active .app-i{transform:scale(.94)}
+@media (orientation:landscape){
+  .cp .dash-home{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"map play" "map dest"}
+  .cp .c-map{height:auto}
+  .cp .c-favs{display:none}
+  .cp .c-play .app-mini{display:none}
+  .cp .c-dest h2{margin-bottom:8px}
+  .cp .dest-row{min-height:54px;padding:6px 10px 6px 6px}
+  .cp .dest-row .d-ic{width:42px;height:42px}
+  .cp .dest-row .d-txt b{font-size:17px}
+  .cp #dock{gap:3px}
+  .cp #dock button{flex:0 1 62px;min-height:48px;gap:2px}
+  .cp #dock .ic{width:28px;height:28px}
+  .app-grid{grid-template-columns:repeat(5,minmax(0,1fr));align-content:center;min-height:100%;padding:8px 6px}
+}
 @media (max-width:420px){#status{gap:6px}.sbtn{width:40px}}
 .pls-art.car-art{background:var(--accent);color:#04261A}
 .car-sheet .pls-art{width:58px;height:58px}
@@ -537,6 +573,12 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
   <main id="main">
     <section class="panel on" id="p-home" aria-label="Home">
       <div class="dash-home">
+        <div class="card c-map" id="homeMapCard">
+          <div id="homeMap"></div>
+          <button type="button" class="hm-tap" data-go="maps" aria-label="Open Maps"></button>
+          <div class="hm-speed" aria-hidden="true"><b id="hmSpeed">–</b><span id="hmUnit">km/h</span></div>
+          <div class="hm-msg" id="hmMsg" hidden></div>
+        </div>
         <div class="card c-speed">
           <svg class="gauge" viewBox="0 0 200 158" aria-hidden="true">
             <defs><linearGradient id="gGrad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2BB6F0"/><stop offset="1" stop-color="#3DDC97"/></linearGradient></defs>
@@ -633,6 +675,10 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
       <div class="msg-help" id="msgHelp"></div>
     </section>
 
+    <section class="panel" id="p-apps" aria-label="Apps">
+      <div class="app-grid" id="appGrid"></div>
+    </section>
+
     <section class="panel" id="p-settings" aria-label="Settings">
       <div id="setBody"></div>
       <div class="set-card about" id="aboutBox">
@@ -651,6 +697,7 @@ textarea.field{padding:12px 14px;line-height:1.45;resize:vertical}
     <button type="button" data-go="music"></button>
     <button type="button" data-go="phone"></button>
     <button type="button" data-go="msgs"></button>
+    <button type="button" data-go="apps"></button>
   </nav>
 </div>
 
@@ -847,6 +894,7 @@ const ICONS = {
   swap: '<path d="M7 4v13M4 14l3 3 3-3M17 20V7M14 10l3-3 3 3"/>',
   cam: '<path d="M3 7h3l2-2h5l2 2h6v12H3z"/><circle cx="13" cy="13" r="3.5"/>',
   speaker: '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  grid: '<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-10 9"/>',
   more: '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>',
   queue: '<path d="M3 6h14M3 12h14M3 18h8"/><path d="M16 15l5 3-5 3z"/>',
@@ -871,7 +919,8 @@ const DEFAULTS = () => ({
   replies: ['On my way', 'Running about 10 minutes late', "I'm here", "Driving, I'll call you soon", "Can't talk right now, I'm driving"],
   started: false, lastSong: null, shuffle: false, repeat: 'off', wx: null, spotify: [], askedContacts: false,
   holdTalk: true, handsFree: false,
-  camAlerts: true, camVoice: true, cams: [], camData: null
+  camAlerts: true, camVoice: true, cams: [], camData: null,
+  look: 'carplay'
 });
 let S;
 try { S = Object.assign(DEFAULTS(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = DEFAULTS(); }
@@ -1003,19 +1052,88 @@ function parseSpotify(t) {
 const appLink = (a, cls) => `<a class="${cls}" href="${a.href}"${a.web ? ' target="_blank" rel="noopener"' : ''} style="background:${a.color}">${ic(a.icon)}<span>${esc(a.name)}</span></a>`;
 
 /* ---------- Panels ---------- */
-const DOCK = [['home', 'Home', 'home'], ['maps', 'Maps', 'map'], ['music', 'Music', 'music'], ['phone', 'Phone', 'phone'], ['msgs', 'Messages', 'msg']];
+const DOCK = [['home', 'Home', 'home'], ['maps', 'Maps', 'map'], ['music', 'Music', 'music'], ['phone', 'Phone', 'phone'], ['msgs', 'Messages', 'msg'], ['apps', 'Apps', 'grid']];
 let panel = 'home';
 function show(name) {
   panel = name;
   $$('.panel').forEach((p) => p.classList.toggle('on', p.id === 'p-' + name));
   $$('#dock button').forEach((b) => b.setAttribute('aria-current', b.dataset.go === name ? 'page' : 'false'));
-  if (name === 'home') { renderHome(); }
+  if (name === 'home') { renderHome(); homeMap(); }
+  if (name === 'apps') renderApps();
   if (name === 'maps') { renderChips(); openMap(); }
   if (name === 'music') renderSongs();
   if (name === 'phone') renderPhone();
   if (name === 'msgs') renderMsgs();
   if (name === 'settings') renderSettings();
   try { sessionStorage.setItem('dash_panel', name); } catch (e) {}
+}
+
+/* ---------- CarPlay-style look: a Dashboard with a live map, and an Apps screen ----------
+   (Apple only lets approved apps onto the CarPlay screen itself, so this is Dash's own take on it.) */
+const cpLook = () => S.look !== 'classic';
+let hMap = null, hMe = null, hDest = null;
+function applyLook() {
+  document.body.classList.toggle('cp', cpLook());
+  if (!cpLook() && panel === 'apps') show('home');
+}
+function homeMap() {
+  if (!cpLook() || panel !== 'home') return;
+  if (!window.L) { const m = $('#hmMsg'); m.hidden = false; m.textContent = 'The map couldn’t load'; return; }
+  if (!hMap) {
+    hMap = L.map('homeMap', { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false });
+    L.control.attribution({ position: 'bottomright', prefix: false }).addTo(hMap);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(hMap);
+    const start = pos || S.home || S.wx;
+    hMap.setView(start ? [start.lat, start.lon] : [20, 0], pos ? 15 : start ? 12 : 2);
+  }
+  setTimeout(() => { hMap.invalidateSize(); homeMapPos(true); }, 0);
+}
+function homeMapPos(jump) {
+  if (!hMap || panel !== 'home' || !cpLook()) return;
+  if (pos) {
+    const ll = [pos.lat, pos.lon], dir = pos.heading != null;
+    if (!hMe) {
+      hMe = L.marker(ll, { icon: L.divIcon({ className: 'me', html: dir ? ME_ARROW : ME_DOT, iconSize: [46, 46], iconAnchor: [23, 23] }), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(hMap);
+      hMe._dir = dir;
+    } else hMe.setLatLng(ll);
+    const el = hMe.getElement();
+    if (el) {
+      if (hMe._dir !== dir) { el.innerHTML = dir ? ME_ARROW : ME_DOT; hMe._dir = dir; }
+      const svg = el.firstChild;
+      if (svg) svg.style.transform = dir ? 'rotate(' + pos.heading + 'deg)' : '';
+    }
+  }
+  const t = activeTrip();
+  if (t && t.lat != null) {
+    if (!hDest) hDest = L.marker([t.lat, t.lon], { icon: L.divIcon({ className: 'hm-pin', html: ic('pin'), iconSize: [34, 34], iconAnchor: [17, 32] }), interactive: false, keyboard: false }).addTo(hMap);
+    else hDest.setLatLng([t.lat, t.lon]);
+    if (pos) hMap.fitBounds([[pos.lat, pos.lon], [t.lat, t.lon]], { padding: [44, 44], maxZoom: 16, animate: false });
+    else hMap.setView([t.lat, t.lon], 14, { animate: false });
+  } else {
+    if (hDest) { hDest.remove(); hDest = null; }
+    if (pos) hMap.setView([pos.lat, pos.lon], jump ? 15 : hMap.getZoom(), { animate: !jump });
+  }
+  const m = $('#hmMsg');
+  m.hidden = !!pos;
+  if (!pos) m.textContent = gpsErr === 'denied' ? 'Location is off for Dash' : 'Finding your location…';
+}
+function renderApps() {
+  const apps = [
+    ['Maps', 'map', '#36A3F7,#1565C0', 'go', 'maps'],
+    ['Music', 'music', '#FF6B81,#D81B60', 'go', 'music'],
+    ['Phone', 'phone', '#5BE07F,#1E9E45', 'go', 'phone'],
+    ['Messages', 'msg', '#4CD97B,#128C4A', 'go', 'msgs'],
+    ['Now Playing', 'playc', '#FFB547,#F57C00', 'act', 'openNow'],
+    ['Spotify', 'eq', '#1ED760,#0B5D2A', 'href', 'spotify://'],
+    isIOS ? ['Podcasts', 'pod', '#B47CFF,#6A1B9A', 'href', 'podcasts://'] : null,
+    ['Connect car', 'car', '#4DD0E1,#00838F', 'act', 'carSetup'],
+    ['Settings', 'gear', '#9AA7B4,#546270', 'go', 'settings']
+  ].filter(Boolean);
+  $('#appGrid').innerHTML = apps.map(([label, icon, g, kind, to]) => {
+    const inner = `<span class="app-i" style="background:linear-gradient(160deg,${g})">${ic(icon)}</span><span>${label}</span>`;
+    if (kind === 'href') return `<a class="app-t" href="${to}">${inner}</a>`;
+    return `<button type="button" class="app-t" data-${kind}="${to}">${inner}</button>`;
+  }).join('');
 }
 
 /* ---------- GPS and speed ---------- */
@@ -1040,7 +1158,7 @@ function onPos(p) {
   if (hd == null && pos && v > 1.5 && hav(pos, here) > 8) hd = bearing(pos, here);
   here.heading = v > 1 ? (hd != null ? hd : pos && pos.heading) : (pos ? pos.heading : null);
   gpsErr = null; pos = here;
-  renderSpeed(); updateMapPos(); updateDistances(); maybeWeather(); lockCheck(); checkCams(); fetchCams(false);
+  renderSpeed(); updateMapPos(); homeMapPos(); updateDistances(); maybeWeather(); lockCheck(); checkCams(); fetchCams(false);
 }
 function onPosErr(e) {
   if (e && e.code === 1) gpsErr = 'denied';
@@ -1060,6 +1178,8 @@ function renderSpeed() {
   fill.style.opacity = frac > 0.5 ? 1 : 0;
   $('#mapSpeed').textContent = v == null ? '–' : v;
   $('#mapUnit').textContent = unitLabel();
+  $('#hmSpeed').textContent = v == null ? '–' : v;
+  $('#hmUnit').textContent = unitLabel();
   const note = $('#gpsNote');
   let txt = 'Finding GPS…', bad = false;
   if (gpsErr === 'denied') { txt = 'Location is off for Dash'; bad = true; }
@@ -1257,6 +1377,7 @@ function renderHome() {
     return navLink(r.p, 'dest-row', `${icon}<span class="d-txt"><b>${esc(r.label)}</b><span data-sub="${navPlaces.length}">${esc(placeSub(r.p))}</span></span><span class="d-go">${ic('nav')}</span>`);
   }).join('');
   renderHomePlay(); renderHomeFavs();
+  homeMapPos(true);
 }
 function updateDistances() {
   $$('[data-sub]').forEach((el) => { const p = navPlaces[+el.dataset.sub]; if (p) el.textContent = placeSub(p); });
@@ -1788,10 +1909,15 @@ function testSound() {
    so Dash shows exactly what to tap, with pictures, and remembers which steps are done. */
 const CAR_STEPS = [
   { t: 'Pair your iPhone with the car', pic: 'guide/pair.jpg', html: `<ol class="steps">
-    <li><b>On the car’s screen:</b> open <b>Mobile devices</b> (under Phone, Communication or Settings) and tap <b>Connect new device</b>. Tick <b>Telephone</b> and <b>Bluetooth audio</b>. Leave <b>Apple CarPlay</b> off.</li>
+    <li><b>On the car’s screen:</b> open <b>Mobile devices</b> (under Phone, Communication or Settings) and tap <b>Connect new device</b>. Tick <b>Telephone</b> and <b>Bluetooth audio</b>, plus <b>Apple CarPlay</b> if you want CarPlay on the car’s screen.</li>
     <li><b>On your iPhone:</b> open <b>Settings</b> → <b>Bluetooth</b>, tap your car under <b>Other Devices</b>, check the numbers match, tap <b>Pair</b>, then <b>Allow</b> on every pop-up.</li>
     <li><b>Already paired, but the switches in step 2 are missing?</b> Pair again, fresh: tap <b>ⓘ</b> next to your car → <b>Forget This Device</b>, delete your iPhone on the car’s screen too, then do this step again.</li></ol>` },
-  { t: 'Turn on texts and contacts in the car', pic: 'guide/texts.jpg', html: `<ol class="steps">
+  { t: 'Use CarPlay on the car’s screen (optional)', pic: 'guide/carplay.jpg', html: `<ol class="steps">
+    <li><b>Turned CarPlay off before?</b> Open <b>Settings</b> → <b>Screen Time</b> → <b>Content &amp; Privacy Restrictions</b> → <b>Allowed Apps &amp; Features</b> and turn <b>CarPlay</b> back on.</li>
+    <li><b>On the car’s screen:</b> open <b>Mobile devices</b>, pick your iPhone (or <b>Connect new device</b>) and tick <b>Apple CarPlay</b>.</li>
+    <li><b>On your iPhone:</b> tap <b>Use CarPlay</b> when it asks, or go to <b>Settings</b> → <b>General</b> → <b>CarPlay</b> and tap your car.</li></ol>
+    <p class="car-p">CarPlay then fills the car’s screen with Maps, Spotify and Messages, and Siri reads and sends your texts there. Apple doesn’t let web apps like Dash appear in CarPlay, so keep Dash on your phone beside it.</p>` },
+  { t: 'Turn on texts and contacts in the car', pic: 'guide/texts.jpg', html: `<p class="car-p"><b>Using CarPlay?</b> Your texts already show in CarPlay, so you can skip this step.</p><ol class="steps">
     <li>With the car on and connected, open <b>Settings</b> → <b>Bluetooth</b> and tap <b>ⓘ</b> next to your car.</li>
     <li>Turn on <b>Show Notifications</b> and <b>Sync Contacts</b>.</li></ol>
     <p class="car-p">Your texts, contacts and recent calls then show on the car’s screen, and the car can read texts out loud. The switches only appear while the car is connected.</p>` },
@@ -2678,6 +2804,9 @@ function renderSettings() {
       ${siriTips()}
       <button type="button" class="btn block" data-act="heyDash">${ic('mic')} Try “Hey Dash”</button>
     </div>
+    <div class="set-card"><h3>Look</h3>
+      <div class="row"><span>Home screen<small>CarPlay style: a live map with your music and places beside it, plus an Apps screen with big icons.</small></span>${seg('look', [['carplay', 'CarPlay'], ['classic', 'Classic']])}</div>
+    </div>
     <div class="set-card"><h3>Driving</h3>
       <div class="row"><span>Speed</span>${seg('units', [['kmh', 'km/h'], ['mph', 'mph']])}</div>
       <div class="row"><span>Temperature</span>${seg('temp', [['c', '°C'], ['f', '°F']])}</div>
@@ -3021,7 +3150,7 @@ document.addEventListener('click', (e) => {
     case 'endTrip': S.trip = null; save(); renderHome(); break;
     case 'closePlace': closePlace(); break;
     case 'addGroup': show('settings'); setTimeout(() => { const f = $('#grpForm'); if (f) { f.scrollIntoView({ block: 'start' }); if (!typingLocked()) f.elements.gname.focus(); } }, 60); break;
-    case 'textsHelp': openCar(1); break;
+    case 'textsHelp': openCar(2); break;
     case 'carSetup': openCar(); break;
     case 'carClose': closeCar(); break;
     case 'picClose': closePic(); break;
@@ -3074,6 +3203,7 @@ function afterSetting(k) {
   if (k === 'units') { renderSpeed(); updateDistances(); }
   if (k === 'temp') { renderWx(); maybeWeather(true); }
   if (k === 'nav' || k === 'units') { renderHome(); renderChips(); }
+  if (k === 'look') { applyLook(); toast(cpLook() ? 'CarPlay style on. Tap Home to see it.' : 'Classic look on.'); }
   if (k === 'camAlerts') { drawCams(); if (!S.camAlerts) { camWarn = null; hideCamWarn($('#camWarn')); } else fetchCams(false); }
   if (k === 'awake') { if (S.awake) keepAwake(); else if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } renderAwake(); }
 }
@@ -3209,6 +3339,7 @@ $('#npNext').innerHTML = ic('next');
 $('#npShuffle').innerHTML = ic('shuffle');
 $('#addSongs').innerHTML = ic('plus') + ' Add songs';
 $$('#dock button').forEach((b) => { const d = DOCK.find((x) => x[0] === b.dataset.go); b.innerHTML = ic(d[2]) + '<span>' + d[1] + '</span>'; });
+applyLook();
 renderSpotify();
 $('#musicApps').innerHTML = MUSIC_APPS.map((a) => appLink(a, 'app')).join('');
 $('#wlList').innerHTML = [
@@ -3243,9 +3374,10 @@ document.addEventListener('visibilitychange', () => {
   else hfStop();     // iPhones stop a web app listening in the background anyway
 });
 document.addEventListener('pointerdown', () => { if (!wakeLock) keepAwake(); }, { passive: true });
-addEventListener('resize', () => { setPlaceH(); if (map) map.invalidateSize(); });
+addEventListener('resize', () => { setPlaceH(); if (map) map.invalidateSize(); if (hMap) { hMap.invalidateSize(); homeMapPos(true); } });
 if (S.started) { startGPS(); keepAwake(); setTimeout(maybeAskContacts, 700); setTimeout(hfStart, 1200); } else $('#welcome').hidden = false;
 try { const p = sessionStorage.getItem('dash_panel'); if (p && p !== 'home' && $('#p-' + p)) show(p); } catch (e) {}
+if (panel === 'home') homeMap();   // the CarPlay-style map on the first screen
 // Don't update the app under someone mid-drive or mid-song.
 window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
 </script>
@@ -3280,7 +3412,7 @@ window.__appBusy = () => playing() || moving() || !!rec || !!vrec;
   });
   // Ask the website which version is newest (never cached), so a phone that
   // resumed an old copy, or saw a slow connection, still catches up.
-  var VERSION = '8275546a7a';
+  var VERSION = '6a80bdfcba';
   var offered = false;
   function hardRefresh() {
     if (busy()) {
